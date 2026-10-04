@@ -3,25 +3,32 @@
 import { useEffect, useRef, useState } from "react";
 import Link from "next/link";
 
-/** Keep the browser preview and printed roll the same width, including Ctrl+P. */
+/** Leave room for the printer's unprintable edges, including when using Ctrl+P. */
 export default function ThermalReceipt({ children, backHref, invoiceHref, label }: {
   children: React.ReactNode; backHref: string; invoiceHref?: string; label: string;
 }) {
-  const [paper, setPaper] = useState<"58" | "80">("80");
-  const [pageHeight, setPageHeight] = useState(200);
+  const [paper, setPaper] = useState<"58" | "80">("58");
   const [printing, setPrinting] = useState(false);
   const sheet = useRef<HTMLElement>(null);
+  const pageStyle = useRef<HTMLStyleElement>(null);
 
   useEffect(() => {
     try {
-      const saved = localStorage.getItem("kanton.receipt.paper.v1");
+      // Start with the compact layout rather than carrying over the old 80 mm default.
+      const saved = localStorage.getItem("kanton.receipt.paper.v2");
       if (saved === "58" || saved === "80") setPaper(saved);
     } catch { /* Printing also works when browser storage is unavailable. */ }
   }, []);
 
   useEffect(() => {
     const measure = () => {
-      if (sheet.current) setPageHeight(Math.max(60, Math.ceil(sheet.current.scrollHeight * 25.4 / 96) + 4));
+      if (!sheet.current || !pageStyle.current) return;
+      const height = Math.max(60, Math.ceil(sheet.current.getBoundingClientRect().height * 25.4 / 96) + 6);
+      // Keep the same CSS page rule while printing. Replacing the stylesheet during
+      // beforeprint can make the browser lose the custom paper size.
+      const rule = pageStyle.current.sheet?.cssRules[0] as CSSPageRule | undefined;
+      const size = `${paper}mm ${height}mm`;
+      if (rule?.style && rule.style.getPropertyValue("size") !== size) rule.style.setProperty("size", size);
     };
     measure();
     const observer = new ResizeObserver(measure);
@@ -44,7 +51,7 @@ export default function ThermalReceipt({ children, backHref, invoiceHref, label 
 
   return (
     <main className="receipt-page" data-paper={paper}>
-      <style>{`@media print { @page thermal-receipt { size: ${paper}mm ${pageHeight}mm; margin: 0; } }`}</style>
+      <style ref={pageStyle}>{`@page thermal-receipt { size: ${paper}mm 300mm; margin: 0; }`}</style>
       <div className="receipt-toolbar noprint">
         <div className="row">
           <Link className="btn ghost sm" href={backHref}>Back</Link>
@@ -52,9 +59,9 @@ export default function ThermalReceipt({ children, backHref, invoiceHref, label 
             <select value={paper} onChange={(event) => {
               const width = event.target.value === "58" ? "58" : "80";
               setPaper(width);
-              try { localStorage.setItem("kanton.receipt.paper.v1", width); } catch { /* Optional preference. */ }
+              try { localStorage.setItem("kanton.receipt.paper.v2", width); } catch { /* Optional preference. */ }
             }}>
-              <option value="80">80 mm</option><option value="58">58 mm</option>
+              <option value="58">58 mm (compact)</option><option value="80">80 mm</option>
             </select>
           </label>
           <button type="button" className="btn" onClick={print} disabled={printing}>
@@ -62,8 +69,8 @@ export default function ThermalReceipt({ children, backHref, invoiceHref, label 
           </button>
           {invoiceHref && <Link className="btn ghost" href={invoiceHref}>See the full invoice</Link>}
         </div>
-        <p className="small muted">Select your thermal printer and the matching paper width. Use 100% scale, no margins,
-          and turn off browser headers and footers.</p>
+        <p className="small muted">Match the paper width to your thermal printer. The compact layout keeps amounts
+          inside a 48 mm print area. Use 100% scale, no extra margins, and turn off browser headers and footers.</p>
       </div>
       <article className="receipt-sheet" ref={sheet}>{children}</article>
     </main>

@@ -268,32 +268,29 @@ td.acts .btn{margin:2px 3px 2px 0}
 }
 
 /* ---------- thermal receipts ---------- */
-.receipt-page{--receipt-width:80mm;padding:20px 12px 40px}
-.receipt-page[data-paper="58"]{--receipt-width:58mm}
+.receipt-page{--receipt-width:58mm;--receipt-side-padding:5mm;padding:20px 12px 40px}
+.receipt-page[data-paper="80"]{--receipt-width:80mm;--receipt-side-padding:4mm}
 .receipt-toolbar{max-width:1000px;margin:0 auto 20px}
 .receipt-toolbar p{margin:12px 0 0}
 .receipt-paper{display:flex;gap:8px;align-items:center;font-size:.85rem}
 .receipt-paper select{width:auto}
-.receipt-sheet{width:var(--receipt-width);max-width:100%;margin:0 auto;padding:3mm;background:#fff;color:#000;
-  font:11px/1.4 Arial,Helvetica,sans-serif;box-shadow:0 2px 12px rgba(0,0,0,.12);overflow-wrap:anywhere}
+.receipt-sheet{width:var(--receipt-width);max-width:100%;margin:0 auto;padding:3mm var(--receipt-side-padding);background:#fff;color:#000;
+  font:12px/1.4 Arial,Helvetica,sans-serif;box-shadow:0 2px 12px rgba(0,0,0,.12);overflow-wrap:anywhere}
 .receipt-sheet h1,.receipt-sheet h2{font-family:Arial,Helvetica,sans-serif;color:#000;letter-spacing:0}
 .receipt-header{text-align:center;border-bottom:1px dashed #000;padding-bottom:3mm}
 .receipt-header h1{font-size:14px;line-height:1.2;margin:2mm 0}
 .receipt-header h2{font-size:12px;line-height:1.2;margin:3mm 0 1mm}
 .receipt-logo{width:36mm;max-width:80%;height:auto;margin:0 auto;filter:grayscale(1)}
 .receipt-details{padding:3mm 0}
-.receipt-items{min-width:0;width:100%;table-layout:fixed;font-size:inherit;color:#000}
-.receipt-items th,.receipt-items td{padding:2mm 0;border-bottom:1px dashed #777;background:#fff;color:#000;position:static}
-.receipt-items th{font-size:inherit;border-top:1px dashed #000}
-.receipt-items td:first-child{padding-right:2mm}
-.receipt-items tbody tr:hover{background:#fff}
-.receipt-items small{display:block;font-size:10px;margin-top:1mm}
-.receipt-items tr{break-inside:avoid}
+/* A single column keeps every amount away from the roll's right edge. */
+.receipt-items{width:100%;min-width:0;border-top:1px dashed #000}
+.receipt-items h3{font:700 12px/1.4 Arial,Helvetica,sans-serif;margin:2mm 0}
+.receipt-item{padding:2mm 0;border-bottom:1px dashed #777;break-inside:avoid}
+.receipt-item>div{font-size:11px;margin:1mm 0}
 .receipt-totals{margin-top:3mm}
-.receipt-line{display:flex;justify-content:space-between;align-items:baseline;gap:2mm;padding:1mm 0}
-.receipt-line>span:first-child{min-width:0}
-.receipt-line>span:last-child,.receipt-line>b{flex-shrink:0;text-align:right}
-.receipt-line.strong{font-weight:700;border-top:1px dashed #000;padding-top:2mm;margin-top:1mm}
+.receipt-line{display:block;min-width:0;max-width:100%;padding:1mm 0;break-inside:avoid}
+.receipt-value{display:block;margin-top:1mm;font-size:13px;font-weight:700;text-align:left;max-width:100%;white-space:normal;overflow-wrap:anywhere}
+.receipt-line.strong{border-top:1px dashed #000;padding-top:2mm;margin-top:1mm}
 .receipt-payment-log{margin:3mm 0}
 .receipt-payment-entry{margin:2mm 0;break-inside:avoid}
 .receipt-footer{text-align:center;border-top:1px dashed #000;margin-top:3mm;padding-top:3mm}
@@ -303,9 +300,9 @@ td.acts .btn{margin:2px 3px 2px 0}
   @page{size:auto;margin:0}
   html,body{background:#fff!important;color:#000!important;margin:0!important;padding:0!important;height:auto!important;overflow:visible!important}
   .noprint,.no-print,.topbar,.foot,.side,.toast,.modal{display:none!important}
-  .receipt-page{page:thermal-receipt;padding:0!important;margin:0!important;background:#fff!important;width:var(--receipt-width)}
+  .receipt-page{page:thermal-receipt;padding:0!important;margin:0!important;background:#fff!important;width:100%!important;max-width:100%!important}
   .receipt-sheet{display:block!important;visibility:visible!important;position:static!important;margin:0!important;
-    width:var(--receipt-width)!important;max-width:100%!important;box-shadow:none!important;background:#fff!important;color:#000!important;
+    width:var(--receipt-width)!important;max-width:100%!important;box-sizing:border-box!important;box-shadow:none!important;background:#fff!important;color:#000!important;
     -webkit-print-color-adjust:exact;print-color-adjust:exact}
   .receipt-sheet *{visibility:visible!important;color:#000!important}
   .receipt-header,.receipt-footer{display:block!important}

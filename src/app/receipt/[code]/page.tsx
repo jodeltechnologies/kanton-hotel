@@ -3,7 +3,7 @@ import ThermalReceipt from "@/components/ThermalReceipt";
 import { currentStaff } from "@/lib/auth";
 import { getReservationByCode, getSettings } from "@/lib/db";
 import { supabaseAdmin } from "@/lib/supabase/admin";
-import { fcfa, money, normPhone, prettyDate, SOURCE_LABEL } from "@/lib/util";
+import { fcfa, normPhone, prettyDate, SOURCE_LABEL } from "@/lib/util";
 import type { Payment } from "@/lib/types";
 
 export const dynamic = "force-dynamic";
@@ -59,34 +59,37 @@ export default async function ReceiptPage({ params, searchParams }: {
         <div><b>Booked:</b> {SOURCE_LABEL[res.source]}</div>
       </section>
 
-      <table className="receipt-items">
-        <colgroup><col /><col style={{ width: "32%" }} /></colgroup>
-        <thead><tr><th>Item</th><th className="right">FCFA</th></tr></thead>
-        <tbody>
-          <tr><td>Room {res.room_label}<small>{res.nights} × {money(res.room_price)}</small></td>
-            <td className="right">{money(res.room_total)}</td></tr>
-          {res.food.map((f) => <tr key={f.id}><td>{f.name}<small>{f.qty} × {money(f.price)}</small></td>
-            <td className="right">{money(f.price * f.qty)}</td></tr>)}
-        </tbody>
-      </table>
+      <section className="receipt-items" aria-label="Charges">
+        <h3>Charges</h3>
+        <div className="receipt-item">
+          <b>Room {res.room_label}</b>
+          <div>{res.nights} night{res.nights > 1 ? "s" : ""} × {fcfa(res.room_price)}</div>
+          <b className="receipt-value">{fcfa(res.room_total)}</b>
+        </div>
+        {res.food.map((f) => <div key={f.id} className="receipt-item">
+          <b>{f.name}</b>
+          <div>{f.qty} × {fcfa(f.price)}</div>
+          <b className="receipt-value">{fcfa(f.price * f.qty)}</b>
+        </div>)}
+      </section>
 
       <section className="receipt-totals">
-        <div className="receipt-line strong"><span>Total stay</span><b>{fcfa(res.total)}</b></div>
+        <div className="receipt-line strong"><span>Total stay</span><b className="receipt-value">{fcfa(res.total)}</b></div>
         {payment && <>
-          <div className="receipt-line strong"><span>Received now</span><b>{fcfa(payment.amount)}</b></div>
+          <div className="receipt-line strong"><span>Received now</span><b className="receipt-value">{fcfa(payment.amount)}</b></div>
           <div>Method: {payment.method}</div>
           {payment.reference && <div>Reference: {payment.reference}</div>}
         </>}
         {invoice && payments.length > 0 && <div className="receipt-payment-log">
           <b>Payments received</b>
           {payments.map((item) => <div key={item.id} className="receipt-payment-entry">
-            <div className="receipt-line"><span>{new Date(item.created_at).toLocaleDateString("en-GB", { timeZone: "Africa/Douala" })}</span><b>{fcfa(item.amount)}</b></div>
+            <div className="receipt-line"><span>{new Date(item.created_at).toLocaleDateString("en-GB", { timeZone: "Africa/Douala" })}</span><b className="receipt-value">{fcfa(item.amount)}</b></div>
             <div>{item.method} · {item.receipt_no}</div>
             {item.reference && <div>Reference: {item.reference}</div>}
           </div>)}
         </div>}
-        <div className="receipt-line"><span>Total received</span><span>{fcfa(res.paid)}</span></div>
-        <div className="receipt-line strong"><span>Balance due</span><b>{fcfa(balance)}</b></div>
+        <div className="receipt-line"><span>Total received</span><span className="receipt-value">{fcfa(res.paid)}</span></div>
+        <div className="receipt-line strong"><span>Balance due</span><b className="receipt-value">{fcfa(balance)}</b></div>
       </section>
 
       <footer className="receipt-footer">

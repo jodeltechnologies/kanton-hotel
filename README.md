@@ -177,7 +177,9 @@ public/photos/               the hotel photographs
 ## Thermal receipts
 
 Open a payment receipt, invoice, or reservation slip and select **80 mm** or **58 mm**
-receipt paper. The choice is remembered on that browser. The page shows the narrow receipt
+receipt paper. The default is compact 58 mm, with a 48 mm content area and larger side margins.
+Amounts appear below their descriptions instead of in a column near the right edge. The choice
+is remembered on that browser. The page shows the narrow receipt
 before printing and measures its length for the print preview. Unpaid bookings print a
 **RESERVATION SLIP**, clearly marked as awaiting payment. Only recorded payments produce
 a numbered **PAYMENT RECEIPT**.

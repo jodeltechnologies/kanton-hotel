@@ -16,12 +16,12 @@ export type FormState = { error?: string };
 /**
  * Creates a booking from the guest site, the reception tablet or the desk.
  * Prices, nights and the advance are recomputed here from the database —
- * nothing money-related is trusted from the form.
+ * only authenticated desk staff may override the room rate.
  */
 export async function createBooking(_prev: FormState, fd: FormData): Promise<FormState> {
   const raw = String(fd.get("source") ?? "online");
   const source = raw === "walk-in" || raw === "kiosk" ? raw : "online";
-  if (source === "walk-in") await requireStaff("reservations");
+  const staff = source === "walk-in" ? await requireStaff("reservations") : null;
   const mode = paymentMode(fd.get("paymentMode"));
   const name = String(fd.get("name") ?? "").trim();
   const phone = String(fd.get("phone") ?? "").trim();
@@ -75,15 +75,19 @@ export async function createBooking(_prev: FormState, fd: FormData): Promise<For
     .filter(Boolean) as FoodLine[];
 
   const food_total = food.reduce((a, f) => a + f.price * f.qty, 0);
-  const room_total = room.price * nights;
+  const customRate = staff ? String(fd.get("roomRate") ?? "").trim() : "";
+  const room_price = customRate === "" ? room.price : Number(customRate);
+  const room_total = room_price * nights;
   const total = room_total + food_total;
+  if (!Number.isSafeInteger(room_price) || room_price < 0 || !Number.isSafeInteger(total) || total <= 0 || total > 2147483647)
+    return { error: "Enter a valid room rate in whole FCFA, with a positive booking total." };
   const advance_due = advanceFor(total, settings.advance_percent);
   const code = makeCode();
 
   const { data: created, error } = await sb.from("reservations").insert({
     code, source,
     guest_name: name, guest_phone: phone, guest_email: email,
-    room_id: room.id, room_label: room.number, room_name: room.name, room_price: room.price,
+    room_id: room.id, room_label: room.number, room_name: room.name, room_price,
     check_in: checkIn, check_out: checkOut, nights, guests, arrival, note,
     id_card_type, id_card_number,
     food, food_total, room_total, total,
@@ -92,6 +96,7 @@ export async function createBooking(_prev: FormState, fd: FormData): Promise<For
     history: [
       { at: new Date().toISOString(), what: `Booking created (${source})`, by: name },
       { at: new Date().toISOString(), what: `Payment choice: ${mode}`, by: name },
+      ...(staff && room_price !== room.price ? [{ at: new Date().toISOString(), what: `Client rate: ${room.price} → ${room_price} FCFA/night`, by: staff.full_name }] : []),
     ],
   }).select("*").single();
   if (error || !created) return { error: "The booking could not be saved: " + (error?.message ?? "") };

@@ -93,31 +93,63 @@ export async function checkOut(fd: FormData) {
   touch(code); revalidatePath("/desk/rooms");
 }
 
-/** Moves a booking to another room and reprices it. */
+/** Edit the assigned room and agreed nightly rate for an active booking. */
 export async function moveRoom(fd: FormData) {
   const staff = await requireStaff("reservations");
-  const code = String(fd.get("code") ?? "");
+  const code = String(fd.get("code") ?? "").trim().toUpperCase();
   const roomId = String(fd.get("roomId") ?? "");
   const r = await getReservationByCode(code);
-  const room = (await getRooms(true)).find((x) => x.id === roomId);
-  if (!r || !room) return;
-  if (await roomIsTaken(room.id, r.check_in, r.check_out, r.code)) return;
-
+  if (!r) return;
+  const path = `/desk/booking/${r.code}`;
+  if (!["held", "confirmed", "checked_in"].includes(r.status))
+    redirect(path + "?editError=closed");
+  const room = (await getRooms()).find((x) => x.id === roomId);
+  const changedRoom = roomId !== r.room_id;
+  if (!room || (changedRoom && (!room.active || r.guests > room.capacity || ["cleaning", "maintenance"].includes(room.status))))
+    redirect(path + "?editError=room");
   const sb = supabaseAdmin();
-  const settings = await getSettings();
-  const room_total = room.price * r.nights;
+  const { data: busy, error: availabilityError } = await sb.from("reservations").select("id")
+    .eq("room_id", roomId).in("status", ["confirmed", "checked_in"])
+    .lt("check_in", r.check_out).gt("check_out", r.check_in).neq("id", r.id).limit(1);
+  if (availabilityError || busy?.length) redirect(path + "?editError=room");
+
+  const rawRate = String(fd.get("roomRate") ?? "").trim();
+  const room_price = Number(rawRate);
+  const room_total = room_price * r.nights;
   const total = room_total + r.food_total;
-  if (r.status === "checked_in") {
+  if (!rawRate || !Number.isSafeInteger(room_price) || room_price < 0 ||
+      !Number.isSafeInteger(total) || total <= 0 || total > 2147483647)
+    redirect(path + "?editError=rate");
+  if (total < r.paid) redirect(path + "?editError=paid");
+
+  const advance_due = advanceFor(total, r.advance_percent);
+  const status = r.status === "held" && r.paid > 0 && r.paid >= advance_due ? "confirmed" : r.status;
+  const payment_status = r.paid >= total ? "settled" :
+    r.paid > 0 && r.paid >= advance_due ? "confirmed" :
+    r.paid > 0 ? "part" : r.payment_status === "reported" ? "reported" : "unpaid";
+  const history = [...(r.history ?? []), {
+    at: new Date().toISOString(),
+    what: `Booking edited: room ${r.room_label} → ${room.number}; nightly rate ${r.room_price} → ${room_price} FCFA; total ${r.total} → ${total} FCFA`,
+    by: staff.full_name,
+  }];
+  const { data: saved, error } = await sb.from("reservations").update({
+    room_id: room.id, room_label: room.number, room_name: room.name, room_price,
+    room_total, total, advance_due, status, payment_status, history,
+    updated_at: new Date().toISOString(),
+  }).eq("id", r.id).eq("updated_at", r.updated_at).eq("paid", r.paid).select("id").maybeSingle();
+  if (error || !saved) redirect(path + "?editError=save");
+
+  if (changedRoom && r.status === "checked_in") {
     if (r.room_id) await sb.from("rooms").update({ status: "cleaning" }).eq("id", r.room_id);
     await sb.from("rooms").update({ status: "occupied" }).eq("id", room.id);
   }
-  await sb.from("reservations").update({
-    room_id: room.id, room_label: room.number, room_name: room.name, room_price: room.price,
-    room_total, total, advance_due: advanceFor(total, settings.advance_percent),
-    updated_at: new Date().toISOString(),
-  }).eq("id", r.id);
-  await pushHistory(r.id, `Moved from room ${r.room_label} to ${room.number}`, staff.full_name);
-  touch(code); revalidatePath("/desk/rooms");
+  touch(r.code);
+  revalidatePath("/desk/rooms");
+  revalidatePath("/desk/reports");
+  revalidatePath(`/receipt/${r.code}`);
+  revalidatePath(`/pay/${r.code}`);
+  revalidatePath(`/kiosk/${r.code}`);
+  redirect(path + "?edited=1");
 }
 
 /** No-show: room back on sale, advance kept, strike on the phone number. */

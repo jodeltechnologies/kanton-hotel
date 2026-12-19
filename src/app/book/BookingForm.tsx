@@ -15,6 +15,7 @@ export default function BookingForm({
 }) {
   const [state, formAction, pending] = useActionState<FormState, FormData>(createBooking, {});
   const [roomId, setRoomId] = useState(preselect ?? "");
+  const [customRate, setCustomRate] = useState<string | null>(null);
   const [checkIn, setCheckIn] = useState(todayISO());
   const [checkOut, setCheckOut] = useState(addDays(todayISO(), 1));
   const [mode, setMode] = useState<PaymentMode>("reserve");
@@ -28,7 +29,9 @@ export default function BookingForm({
       return { id, name: m.name, price: m.price, qty, line: m.price * qty };
     }), [food, menu]);
   const foodTotal = lines.reduce((a, l) => a + l.line, 0);
-  const roomTotal = room ? room.price * nights : 0;
+  const rate = room ? (atDesk && customRate !== null ? (customRate.trim() === "" ? NaN : Number(customRate)) : room.price) : 0;
+  const validRate = Number.isSafeInteger(rate) && rate >= 0;
+  const roomTotal = validRate ? rate * nights : 0;
   const total = roomTotal + foodTotal;
   const advance = Math.round((total * advancePercent) / 100);
   const cats = [...new Set(menu.map((m) => m.category))];
@@ -44,7 +47,7 @@ export default function BookingForm({
           <fieldset>
             <legend>Room and dates</legend>
             <label className="field"><span>Room</span>
-              <select name="roomId" value={roomId} onChange={(e) => setRoomId(e.target.value)}>
+              <select name="roomId" value={roomId} onChange={(e) => { setRoomId(e.target.value); setCustomRate(null); }}>
                 <option value="">Choose a room…</option>
                 {rooms.map((r) => (
                   <option key={r.id} value={r.id}>
@@ -53,6 +56,14 @@ export default function BookingForm({
                 ))}
               </select>
             </label>
+            {atDesk && room && (
+              <label className="field"><span>Agreed room rate per night (FCFA)</span>
+                <input type="number" name="roomRate" min={0} max={2147483647} step={1}
+                  value={customRate ?? room.price}
+                  onChange={(e) => setCustomRate(e.target.value)} required />
+                <span className="small muted">Standard rate: {fcfa(room.price)}. Edit for this client only.</span>
+              </label>
+            )}
             <div className="grid g2" style={{ gap: "0 14px" }}>
               <label className="field"><span>Arriving</span>
                 <input type="date" name="checkIn" min={atDesk ? undefined : todayISO()} value={checkIn}
@@ -121,7 +132,7 @@ export default function BookingForm({
           {room ? (
             <div className="sumline">
               <span>{room.name} {room.number}<br />
-                <span className="small muted">{nights} night{nights > 1 ? "s" : ""} × {money(room.price)}</span></span>
+                <span className="small muted">{nights} night{nights > 1 ? "s" : ""} × {money(validRate ? rate : 0)}</span></span>
               <b>{fcfa(roomTotal)}</b>
             </div>
           ) : <p className="small muted">Choose a room to see the price.</p>}
@@ -142,7 +153,7 @@ export default function BookingForm({
                 <Link href="/policy">Read them</Link>.</span>
             </label>
           )}
-          <button className="btn block" style={{ marginTop: 14 }} disabled={pending || !room || !total}>
+          <button className="btn block" style={{ marginTop: 14 }} disabled={pending || !room || !validRate || !total || total > 2147483647}>
             {pending ? "Saving…" : atDesk ? "Create the booking" : mode === "full" ? "Continue to full payment" : "Reserve with an advance"}
           </button>
           {state.error && <div className="notice bad form-msg">{state.error}</div>}

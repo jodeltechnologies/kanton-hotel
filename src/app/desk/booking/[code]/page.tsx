@@ -3,11 +3,12 @@ import { notFound } from "next/navigation";
 import { ResBadge } from "@/components/bits";
 import { requireStaff } from "@/lib/auth";
 import { can } from "@/lib/roles";
-import { availableRooms, getReservationByCode, roomIsTaken } from "@/lib/db";
+import { availableRooms, getReservationByCode, getRooms, roomIsTaken } from "@/lib/db";
 import { supabaseAdmin } from "@/lib/supabase/admin";
-import { cancelBooking, checkIn, checkOut, markNoShow, moveRoom, takePayment } from "@/app/actions/desk";
+import { cancelBooking, checkIn, checkOut, markNoShow, takePayment } from "@/app/actions/desk";
 import { fcfa, ID_TYPES, money, prettyDate, shortDate, SOURCE_LABEL, stamp, titleCase } from "@/lib/util";
 import type { Payment } from "@/lib/types";
+import EditBookingForm from "./EditBookingForm";
 import { preferredPaymentMode } from "@/lib/payment";
 
 export const dynamic = "force-dynamic";
@@ -16,10 +17,10 @@ export default async function BookingDetail({
   params, searchParams,
 }: {
   params: Promise<{ code: string }>;
-  searchParams: Promise<{ needid?: string; paymentError?: string }>;
+  searchParams: Promise<{ needid?: string; paymentError?: string; edited?: string; editError?: string }>;
 }) {
   const { code } = await params;
-  const { needid, paymentError } = await searchParams;
+  const { needid, paymentError, edited, editError } = await searchParams;
   const staff = await requireStaff("reservations");
   const r = await getReservationByCode(code);
   if (!r) notFound();
@@ -31,8 +32,19 @@ export default async function BookingDetail({
   const balance = Math.max(0, r.total - r.paid);
   const lost = r.status === "held" && r.room_id
     ? await roomIsTaken(r.room_id, r.check_in, r.check_out, r.code) : false;
-  const moveOptions = ["held", "confirmed", "checked_in"].includes(r.status)
-    ? (await availableRooms(r.check_in, r.check_out)).filter((x) => x.id !== r.room_id) : [];
+  const canEdit = ["held", "confirmed", "checked_in"].includes(r.status);
+  const currentRoom = canEdit ? (await getRooms()).find((x) => x.id === r.room_id) : undefined;
+  const moveOptions = canEdit
+    ? (await availableRooms(r.check_in, r.check_out)).filter((x) => x.id !== r.room_id &&
+        x.capacity >= r.guests && !["cleaning", "maintenance"].includes(x.status)) : [];
+  const editRooms = currentRoom ? [currentRoom, ...moveOptions] : moveOptions;
+  const editErrors: Record<string, string> = {
+    room: "That room is unavailable or unsuitable for this booking. Choose another room.",
+    rate: "Enter a valid rate in whole FCFA with a positive total.",
+    paid: "The revised total cannot be below the amount already received.",
+    closed: "Closed or cancelled bookings cannot be edited.",
+    save: "The booking could not be updated. Refresh and try again.",
+  };
 
   return (
     <>
@@ -51,6 +63,9 @@ export default async function BookingDetail({
       {paymentError && <div className="notice bad" style={{ marginTop: 14 }}>
         Payment was not recorded. Check the outstanding balance and room availability, then try again.
       </div>}
+
+      {edited && <div className="notice" style={{ marginTop: 14 }}>Booking updated successfully.</div>}
+      {editError && <div className="notice bad" style={{ marginTop: 14 }}>{editErrors[editError] ?? editErrors.save}</div>}
 
       <div className="grid g2" style={{ marginTop: 16 }}>
         <div className="summary">
@@ -87,6 +102,11 @@ export default async function BookingDetail({
           </div>
         </div>
       </div>
+
+      {canEdit && editRooms.length > 0 && (
+        <EditBookingForm key={r.updated_at} code={r.code} rooms={editRooms} roomId={r.room_id ?? ""}
+          rate={r.room_price} nights={r.nights} meals={r.food_total} paid={r.paid} advancePercent={r.advance_percent} />
+      )}
 
       {can(staff.role, "payments") && balance > 0 && r.status !== "cancelled" && (
         <div className="panel pad" id="payment" style={{ marginTop: 20 }}>
@@ -175,24 +195,6 @@ export default async function BookingDetail({
         )}
         {r.paid > 0 && <Link className="btn ghost" href={`/receipt/${r.code}?invoice=1`}>Print invoice</Link>}
       </div>
-
-      {moveOptions.length > 0 && (
-        <div className="panel pad" style={{ marginTop: 20, maxWidth: 480 }}>
-          <h3>Move to another room</h3>
-          <p className="small muted">Only rooms free for {shortDate(r.check_in)} → {shortDate(r.check_out)} are listed. The price follows the new room.</p>
-          <form action={moveRoom}>
-            <input type="hidden" name="code" value={r.code} />
-            <label className="field"><span>New room</span>
-              <select name="roomId" required>
-                <option value="">Choose…</option>
-                {moveOptions.map((x) => (
-                  <option key={x.id} value={x.id}>{x.number} · {x.name} — {money(x.price)}/night</option>
-                ))}
-              </select></label>
-            <button className="btn ghost">Move the booking</button>
-          </form>
-        </div>
-      )}
 
       {r.history?.length > 0 && (
         <details style={{ marginTop: 18 }}>

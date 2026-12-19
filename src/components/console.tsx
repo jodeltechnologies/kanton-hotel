@@ -33,6 +33,7 @@ export function ConsoleShell({
             {item("/admin/menu", "Food menu", "menu")}
             {item("/admin/blacklist", "No-show list", "blacklist")}
             {item("/admin/profile", "My profile", "desk")}
+            {item("/admin/passwords", "Passwords & tablet PIN", "desk")}
           </nav>
         </aside>
         <section className="main">{children}</section>

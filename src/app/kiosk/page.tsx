@@ -1,3 +1,4 @@
+import { validTabletSession, TABLET_COOKIE } from "@/lib/tablet-auth";
 import { redirectStaffTo } from "@/lib/auth";
 import { cookies } from "next/headers";
 import Link from "next/link";
@@ -16,7 +17,7 @@ export default async function KioskPage({ searchParams }: {
   // Public guests can use the homepage kiosk. The dedicated staff tablet keeps its PIN gate.
   const tablet = query.tablet === "1";
   if (!tablet) await redirectStaffTo("/desk/new", "reservations");
-  const unlocked = (await cookies()).get("kanton_kiosk")?.value === "1";
+  const unlocked = validTabletSession((await cookies()).get(TABLET_COOKIE)?.value, settings.kiosk_pin);
   if (tablet && !unlocked) {
     return <main className="kiosk">
       <div className="kiosk-brand">

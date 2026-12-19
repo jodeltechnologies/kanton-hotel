@@ -22,6 +22,7 @@ export default async function LoginPage({
           <p className="small muted">Staff only. The owner creates these accounts.</p>
           {created && <div className="notice ok" style={{ marginBottom: 12 }}>Owner account created. Sign in with it.</div>}
           <LoginForm next={next} />
+          <p className="small muted" style={{ marginTop: 12 }}>Forgot your password? Ask the hotel owner to reset your staff account.</p>
           {(count ?? 0) === 0 && (
             <div className="notice" style={{ marginTop: 14 }}>
               No staff accounts exist yet. <Link href="/setup">Create the owner account</Link>.

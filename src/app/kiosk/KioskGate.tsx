@@ -8,10 +8,10 @@ export default function KioskGate() {
     <div className="kiosk-center">
       <div className="panel pad" style={{ maxWidth: 420, width: "100%" }}>
         <h2>Reception tablet</h2>
-        <p className="small muted">Enter the tablet PIN once. This device stays unlocked for 30 days.</p>
+        <p className="small muted">Enter the tablet PIN once. This device stays unlocked for up to 30 days, or until the PIN is reset.</p>
         <form action={action}>
           <label className="field"><span>PIN</span>
-            <input type="password" name="pin" inputMode="numeric" autoFocus required
+            <input type="password" name="pin" inputMode="numeric" autoComplete="off" maxLength={128} autoFocus required
               style={{ fontSize: "1.6rem", textAlign: "center", letterSpacing: ".4em" }} /></label>
           <button className="btn block" disabled={pending}>{pending ? "Checking…" : "Unlock"}</button>
         </form>

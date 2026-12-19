@@ -1,7 +1,8 @@
 import Link from "next/link";
 import { cookies } from "next/headers";
 import { redirectStaffTo } from "@/lib/auth";
-import { notFound } from "next/navigation";
+import { validTabletSession, TABLET_COOKIE } from "@/lib/tablet-auth";
+import { notFound, redirect } from "next/navigation";
 import GuestPayment from "@/components/GuestPayment";
 import { getReservationByCode, getSettings, roomIsTaken } from "@/lib/db";
 import { paymentMode, preferredPaymentMode } from "@/lib/payment";
@@ -14,11 +15,12 @@ export default async function KioskDone({ params, searchParams }: {
 }) {
   const { code } = await params;
   const { mode, tablet } = await searchParams;
-  const tabletMode = tablet === "1" && (await cookies()).get("kanton_kiosk")?.value === "1";
+  const s = await getSettings();
+  const tabletMode = tablet === "1" && validTabletSession((await cookies()).get(TABLET_COOKIE)?.value, s.kiosk_pin);
+  if (tablet === "1" && !tabletMode) redirect("/kiosk?tablet=1");
   if (!tabletMode) await redirectStaffTo(`/desk/booking/${encodeURIComponent(code)}`, "reservations");
   const r = await getReservationByCode(code);
   if (!r) notFound();
-  const s = await getSettings();
   const lost = r.status === "held" && r.room_id ? await roomIsTaken(r.room_id, r.check_in, r.check_out, r.code) : false;
   const closed = ["cancelled", "no_show", "checked_out"].includes(r.status);
   return <main className="kiosk">

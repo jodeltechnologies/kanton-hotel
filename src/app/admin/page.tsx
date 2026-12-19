@@ -73,8 +73,7 @@ export default async function AdminSettings() {
               The tablet on the desk runs <b>/kiosk</b>. A guest standing at reception picks a free room there and
               gets a booking code straight away. The PIN unlocks the tablet once, then it stays unlocked for 30 days.
             </p>
-            <label className="field"><span>Tablet PIN</span>
-              <input type="text" name="kiosk_pin" defaultValue={s.kiosk_pin} inputMode="numeric" /></label>
+            <p><a className="btn ghost sm" href="/admin/passwords#tablet">Reset tablet PIN</a></p>
             <a className="btn ghost sm" href="/kiosk?tablet=1" target="_blank" rel="noopener">Open the tablet screen</a>
           </fieldset>
 

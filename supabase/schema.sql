@@ -221,3 +221,12 @@ on conflict (id) do nothing;
 drop policy if exists "room media is public" on storage.objects;
 create policy "room media is public" on storage.objects
   for select using (bucket_id = 'room-media');
+
+
+-- The tablet PIN is server-only. Keep non-secret hotel data readable.
+revoke select on table public.settings from public, anon, authenticated;
+revoke select (kiosk_pin) on table public.settings from public, anon, authenticated;
+grant select (id, hotel_name, tagline, address, po_box, phone, whatsapp, email,
+  checkout_time, currency, momo_number, momo_name, momo_pattern, advance_percent,
+  hold_hours, arrival_grace_hours, cancel_window_hours, strike_limit, policy_text,
+  owner_name, owner_phone, mail_from, updated_at) on table public.settings to anon, authenticated;

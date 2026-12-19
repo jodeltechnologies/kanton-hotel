@@ -1,8 +1,9 @@
+import Link from "next/link";
 import { requireStaff } from "@/lib/auth";
 import { supabaseAdmin } from "@/lib/supabase/admin";
 import { ROLES } from "@/lib/roles";
 import { deleteStaff, toggleStaff, updateStaff } from "@/app/actions/admin";
-import { NewStaffForm, ResetPasswordForm } from "./StaffForms";
+import { NewStaffForm } from "./StaffForms";
 import { stamp } from "@/lib/util";
 import type { Staff } from "@/lib/types";
 
@@ -48,7 +49,7 @@ export default async function StaffPage() {
                 <td>{u.active
                   ? <span className="state s-available">Active</span>
                   : <span className="state s-maintenance">Off</span>}</td>
-                <td><ResetPasswordForm id={u.id} name={u.full_name} /></td>
+                <td><Link className="btn sm ghost" href={`/admin/passwords?staff=${encodeURIComponent(u.id)}#staff`}>Reset password</Link></td>
                 <td className="acts">
                   {u.role !== "owner" && u.id !== me.id && (
                     <>

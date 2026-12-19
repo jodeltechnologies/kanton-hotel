@@ -4,6 +4,8 @@ import { revalidatePath } from "next/cache";
 import { redirect } from "next/navigation";
 import { supabaseAdmin } from "@/lib/supabase/admin";
 import { supabaseServer } from "@/lib/supabase/server";
+import { cookies } from "next/headers";
+import { hashTabletPin, TABLET_COOKIE } from "@/lib/tablet-auth";
 import { requireStaff, currentStaff } from "@/lib/auth";
 import type { Role } from "@/lib/types";
 
@@ -79,7 +81,6 @@ export async function saveSettings(fd: FormData) {
     policy_text: String(fd.get("policy_text") ?? ""),
     owner_name: String(fd.get("owner_name") ?? ""),
     owner_phone: String(fd.get("owner_phone") ?? ""),
-    kiosk_pin: String(fd.get("kiosk_pin") ?? "2468"),
     mail_from: String(fd.get("mail_from") ?? ""),
     updated_at: new Date().toISOString(),
   }).eq("id", 1);
@@ -144,9 +145,32 @@ export async function resetPassword(_prev: FormState, fd: FormData): Promise<For
   await requireStaff("*");
   const id = String(fd.get("id") ?? "");
   const password = String(fd.get("password") ?? "");
+  const again = String(fd.get("password2") ?? "");
   if (password.length < 8) return { error: "At least 8 characters." };
-  const { error } = await supabaseAdmin().auth.admin.updateUserById(id, { password });
-  return error ? { error: error.message } : { ok: "Password changed. Tell them the new one." };
+  if (password !== again) return { error: "The passwords do not match." };
+  const sb = supabaseAdmin();
+  const { data: target, error: lookupError } = await sb.from("staff").select("id, full_name").eq("id", id).maybeSingle();
+  if (lookupError || !target) return { error: "Select a valid staff account." };
+  const { error } = await sb.auth.admin.updateUserById(target.id, { password });
+  return error ? { error: "The password could not be reset. " + error.message } :
+    { ok: "Password reset for " + target.full_name + ". Share the new password privately." };
+}
+
+/** Owner-only rotation of the reception tablet PIN. Never send the stored PIN to the browser. */
+export async function resetTabletPin(_prev: FormState, fd: FormData): Promise<FormState> {
+  await requireStaff("*");
+  const pin = String(fd.get("pin") ?? "").trim();
+  const again = String(fd.get("pin2") ?? "").trim();
+  if (!/^\d{6,12}$/.test(pin)) return { error: "Enter a PIN of 6 to 12 digits." };
+  if (pin !== again) return { error: "The PINs do not match." };
+  const { data, error } = await supabaseAdmin().from("settings")
+    .update({ kiosk_pin: hashTabletPin(pin), updated_at: new Date().toISOString() })
+    .eq("id", 1).select("id").maybeSingle();
+  if (error || !data) return { error: "The tablet PIN could not be reset. Try again." };
+  (await cookies()).delete(TABLET_COOKIE);
+  revalidatePath("/kiosk");
+  revalidatePath("/admin/passwords");
+  return { ok: "Tablet PIN reset. All previously unlocked tablets must enter the new PIN." };
 }
 
 /* ---------------- my profile ---------------- */

@@ -1,6 +1,6 @@
 "use client";
 import { useActionState } from "react";
-import { createStaff, resetPassword, type FormState } from "@/app/actions/admin";
+import { createStaff, type FormState } from "@/app/actions/admin";
 import { ROLES } from "@/lib/roles";
 
 export function NewStaffForm() {
@@ -14,7 +14,7 @@ export function NewStaffForm() {
         <label className="field"><span>Work email (this is their username)</span>
           <input type="email" name="email" required /></label>
         <label className="field"><span>Starting password</span>
-          <input type="text" name="password" minLength={8} required /></label>
+          <input type="password" name="password" autoComplete="new-password" minLength={8} required /></label>
       </div>
       <label className="field"><span>Role</span>
         <select name="role" defaultValue="receptionist">
@@ -25,20 +25,6 @@ export function NewStaffForm() {
       <button className="btn" disabled={pending}>{pending ? "Creating…" : "Create the account"}</button>
       {state.error && <div className="notice bad form-msg">{state.error}</div>}
       {state.ok && <div className="notice ok form-msg">{state.ok}</div>}
-    </form>
-  );
-}
-
-export function ResetPasswordForm({ id, name }: { id: string; name: string }) {
-  const [state, action, pending] = useActionState<FormState, FormData>(resetPassword, {});
-  return (
-    <form action={action} className="row" style={{ gap: 6, flexWrap: "nowrap" }}>
-      <input type="hidden" name="id" value={id} />
-      <input type="text" name="password" placeholder={`New password for ${name}`} minLength={8}
-        style={{ minWidth: 170 }} />
-      <button className="btn sm ghost" disabled={pending}>Set</button>
-      {state.error && <span className="tiny" style={{ color: "var(--bad)" }}>{state.error}</span>}
-      {state.ok && <span className="tiny" style={{ color: "var(--ok)" }}>Done</span>}
     </form>
   );
 }

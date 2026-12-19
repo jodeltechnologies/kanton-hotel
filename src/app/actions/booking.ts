@@ -8,6 +8,7 @@ import { getMenu, getRooms, getSettings, getReservationByCode, roomIsTaken, push
 import { advanceFor, makeCode, nightsBetween, normPhone, todayISO } from "@/lib/util";
 import { bookingEmail, sendMail, siteUrl } from "@/lib/email";
 import { paymentAmounts, paymentMode } from "@/lib/payment";
+import { newTabletSession, validTabletSession, verifyTabletPin, TABLET_COOKIE, TABLET_MAX_AGE } from "@/lib/tablet-auth";
 import { requireStaff } from "@/lib/auth";
 import type { FoodLine, Reservation } from "@/lib/types";
 
@@ -50,6 +51,8 @@ export async function createBooking(_prev: FormState, fd: FormData): Promise<For
 
   const sb = supabaseAdmin();
   const settings = await getSettings();
+  if (source === "kiosk" && fd.get("tablet") === "1" && !validTabletSession((await cookies()).get(TABLET_COOKIE)?.value, settings.kiosk_pin))
+    redirect("/kiosk?tablet=1");
 
   const { data: ban } = await sb.from("blacklist").select("*").eq("phone", normPhone(phone)).maybeSingle();
   if (source !== "walk-in" && ban && (ban.banned || ban.strikes >= settings.strike_limit))
@@ -113,7 +116,7 @@ export async function createBooking(_prev: FormState, fd: FormData): Promise<For
   if (source === "walk-in") redirect(`/desk/booking/${code}`);
   const query = new URLSearchParams({ mode, p: normPhone(phone) });
   if (source === "kiosk") {
-    if (fd.get("tablet") === "1" && (await cookies()).get("kanton_kiosk")?.value === "1") query.set("tablet", "1");
+    if (fd.get("tablet") === "1" && validTabletSession((await cookies()).get(TABLET_COOKIE)?.value, settings.kiosk_pin)) query.set("tablet", "1");
     redirect(`/kiosk/${code}?${query}`);
   }
   redirect(`/pay/${code}?${query}`);
@@ -155,17 +158,17 @@ export async function guestCancel(fd: FormData) {
 export async function unlockKiosk(_prev: FormState, fd: FormData): Promise<FormState> {
   const pin = String(fd.get("pin") ?? "").trim();
   const s = await getSettings();
-  if (!pin || pin !== s.kiosk_pin) return { error: "Wrong PIN. Ask the receptionist." };
+  if (!verifyTabletPin(pin, s.kiosk_pin)) return { error: "Wrong PIN. Ask the receptionist." };
   const store = await cookies();
-  store.set("kanton_kiosk", "1", {
+  store.set(TABLET_COOKIE, newTabletSession(s.kiosk_pin), {
     httpOnly: true, sameSite: "lax", path: "/",
-    maxAge: 60 * 60 * 24 * 30, secure: process.env.NODE_ENV === "production",
+    maxAge: TABLET_MAX_AGE, secure: process.env.NODE_ENV === "production",
   });
   redirect("/kiosk?tablet=1");
 }
 
 export async function lockKiosk() {
   const store = await cookies();
-  store.delete("kanton_kiosk");
+  store.delete(TABLET_COOKIE);
   redirect("/kiosk?tablet=1");
 }

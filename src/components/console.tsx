@@ -1,7 +1,6 @@
 import Link from "next/link";
-import { SiteHeader } from "./chrome";
+import { StaffHeader } from "./chrome";
 import { ROLES, can } from "@/lib/roles";
-import { signOut } from "@/app/actions/admin";
 import type { Staff } from "@/lib/types";
 
 export function ConsoleShell({
@@ -12,7 +11,7 @@ export function ConsoleShell({
 
   return (
     <>
-      <SiteHeader />
+      <StaffHeader />
       <div className="console">
         <aside className="side">
           <div className="who">
@@ -23,10 +22,10 @@ export function ConsoleShell({
             <h4>FRONT DESK</h4>
             {item("/desk", "Today", "desk")}
             {item("/desk/reservations", "Bookings" + (pending ? ` (${pending})` : ""), "reservations")}
-            {item("/desk/new", "New booking at the desk", "reservations")}
+            {item("/desk/new", "New guest reservation", "reservations")}
             {item("/desk/rooms", "Room board", "rooms")}
             {item("/desk/reports", "Takings", "reports")}
-            {item("/kiosk?tablet=1", "Reception tablet", "reservations")}
+            {item("/kiosk?tablet=1", "Guest self-service tablet", "reservations")}
             <h4>MANAGEMENT</h4>
             {item("/admin", "Hotel settings", "*")}
             {item("/admin/staff", "Staff accounts", "*")}
@@ -34,11 +33,6 @@ export function ConsoleShell({
             {item("/admin/menu", "Food menu", "menu")}
             {item("/admin/blacklist", "No-show list", "blacklist")}
             {item("/admin/profile", "My profile", "desk")}
-            <h4>&nbsp;</h4>
-            <Link href="/">Guest site</Link>
-            <form action={signOut}>
-              <button className="linkbtn" style={{ color: "var(--on-ink-dim)", padding: "8px 10px" }}>Sign out</button>
-            </form>
           </nav>
         </aside>
         <section className="main">{children}</section>

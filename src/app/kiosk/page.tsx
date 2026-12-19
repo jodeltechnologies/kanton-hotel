@@ -1,3 +1,4 @@
+import { redirectStaffTo } from "@/lib/auth";
 import { cookies } from "next/headers";
 import Link from "next/link";
 import KioskGate from "./KioskGate";
@@ -14,6 +15,7 @@ export default async function KioskPage({ searchParams }: {
   const settings = await getSettings();
   // Public guests can use the homepage kiosk. The dedicated staff tablet keeps its PIN gate.
   const tablet = query.tablet === "1";
+  if (!tablet) await redirectStaffTo("/desk/new", "reservations");
   const unlocked = (await cookies()).get("kanton_kiosk")?.value === "1";
   if (tablet && !unlocked) {
     return <main className="kiosk">
@@ -50,7 +52,7 @@ export default async function KioskPage({ searchParams }: {
       </form>
       <KioskPicker key={`${checkIn}-${checkOut}`} rooms={rooms}
         settings={{ checkout_time: settings.checkout_time, advance_percent: settings.advance_percent }}
-        checkIn={checkIn} checkOut={checkOut} />
+        checkIn={checkIn} checkOut={checkOut} tablet={tablet} />
     </main>
   );
 }

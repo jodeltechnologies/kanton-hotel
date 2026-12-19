@@ -1,3 +1,4 @@
+import { redirectStaffTo } from "@/lib/auth";
 import { SiteHeader, SiteFooter } from "@/components/chrome";
 import BookingForm from "./BookingForm";
 import { getMenu, getRooms, getSettings } from "@/lib/db";
@@ -8,6 +9,7 @@ export default async function BookPage({
   searchParams,
 }: { searchParams: Promise<{ room?: string }> }) {
   const { room } = await searchParams;
+  await redirectStaffTo(room ? `/desk/new?room=${encodeURIComponent(room)}` : "/desk/new", "reservations");
   const [rooms, menu, s] = await Promise.all([getRooms(true), getMenu(true), getSettings()]);
   return (
     <>

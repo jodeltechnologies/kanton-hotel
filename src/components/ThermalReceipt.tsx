@@ -4,8 +4,8 @@ import { useEffect, useRef, useState } from "react";
 import Link from "next/link";
 
 /** Leave room for the printer's unprintable edges, including when using Ctrl+P. */
-export default function ThermalReceipt({ children, backHref, invoiceHref, label }: {
-  children: React.ReactNode; backHref: string; invoiceHref?: string; label: string;
+export default function ThermalReceipt({ children, backHref, invoiceHref, label, editPanel }: {
+  children: React.ReactNode; backHref: string; invoiceHref?: string; label: string; editPanel?: React.ReactNode;
 }) {
   const [paper, setPaper] = useState<"58" | "80">("58");
   const [printing, setPrinting] = useState(false);
@@ -52,6 +52,7 @@ export default function ThermalReceipt({ children, backHref, invoiceHref, label 
   return (
     <main className="receipt-page" data-paper={paper}>
       <style ref={pageStyle}>{`@page thermal-receipt { size: ${paper}mm 300mm; margin: 0; }`}</style>
+      {editPanel && <div className="receipt-toolbar noprint" style={{ maxWidth: 680 }}>{editPanel}</div>}
       <div className="receipt-toolbar noprint">
         <div className="row">
           <Link className="btn ghost sm" href={backHref}>Back</Link>

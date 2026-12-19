@@ -1,3 +1,5 @@
+import Link from "next/link";
+import { can } from "@/lib/roles";
 import { RoomBadge } from "@/components/bits";
 import { requireStaff } from "@/lib/auth";
 import { getReservations, getRooms } from "@/lib/db";
@@ -9,7 +11,7 @@ export const dynamic = "force-dynamic";
 const NEXT_LABEL: Record<string, string> = { available: "Free", cleaning: "Cleaning", maintenance: "Repair" };
 
 export default async function RoomBoard() {
-  await requireStaff("rooms");
+  const staff = await requireStaff("rooms");
   const [rooms, all] = await Promise.all([getRooms(true), getReservations()]);
   const today = todayISO();
 
@@ -43,6 +45,7 @@ export default async function RoomBoard() {
                 </div>
               )}
               <div className="row" style={{ marginTop: 10 }}>
+                {can(staff.role, "reservations") && !["cleaning", "maintenance"].includes(r.status) && <Link className="btn sm" href={`/desk/new?room=${r.id}`}>Book for guest</Link>}
                 {(["available", "cleaning", "maintenance"] as const)
                   .filter((s) => s !== r.status)
                   .map((s) => (

@@ -1,8 +1,10 @@
 import Link from "next/link";
+import { redirectStaffTo } from "@/lib/auth";
 import { SiteHeader, SiteFooter } from "@/components/chrome";
 import { getSettings } from "@/lib/db";
 
 export default async function Policy() {
+  await redirectStaffTo();
   const s = await getSettings();
   return (
     <>

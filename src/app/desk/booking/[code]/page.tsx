@@ -193,7 +193,8 @@ export default async function BookingDetail({
           <form action={cancelBooking}><input type="hidden" name="code" value={r.code} />
             <button className="btn danger">Cancel</button></form>
         )}
-        {r.paid > 0 && <Link className="btn ghost" href={`/receipt/${r.code}?invoice=1`}>Print invoice</Link>}
+        <Link className="btn ghost" href={`/receipt/${r.code}?invoice=1`}>Preview / print invoice</Link>
+        {r.paid === 0 && <Link className="btn ghost" href={`/receipt/${r.code}`}>Preview / print reservation slip</Link>}
       </div>
 
       {r.history?.length > 0 && (

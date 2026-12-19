@@ -1,12 +1,14 @@
 import Link from "next/link";
+import { redirectStaffTo } from "@/lib/auth";
 import { SiteHeader, SiteFooter } from "@/components/chrome";
 import { RoomCard } from "@/components/bits";
 import { getRooms, getSettings } from "@/lib/db";
 import { money, photoUrl } from "@/lib/util";
 
-export const revalidate = 30;
+export const dynamic = "force-dynamic";
 
 export default async function Home() {
+  await redirectStaffTo();
   const [s, rooms] = await Promise.all([getSettings(), getRooms(true)]);
   const cheapest = rooms.length ? Math.min(...rooms.map((r) => r.price)) : 13000;
   const free = rooms.filter((r) => r.status === "available").length;

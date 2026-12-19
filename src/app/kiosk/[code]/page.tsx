@@ -1,4 +1,6 @@
 import Link from "next/link";
+import { cookies } from "next/headers";
+import { redirectStaffTo } from "@/lib/auth";
 import { notFound } from "next/navigation";
 import GuestPayment from "@/components/GuestPayment";
 import { getReservationByCode, getSettings, roomIsTaken } from "@/lib/db";
@@ -8,10 +10,12 @@ import { prettyDate } from "@/lib/util";
 export const dynamic = "force-dynamic";
 
 export default async function KioskDone({ params, searchParams }: {
-  params: Promise<{ code: string }>; searchParams: Promise<{ mode?: string }>;
+  params: Promise<{ code: string }>; searchParams: Promise<{ mode?: string; tablet?: string }> ;
 }) {
   const { code } = await params;
-  const { mode } = await searchParams;
+  const { mode, tablet } = await searchParams;
+  const tabletMode = tablet === "1" && (await cookies()).get("kanton_kiosk")?.value === "1";
+  if (!tabletMode) await redirectStaffTo(`/desk/booking/${encodeURIComponent(code)}`, "reservations");
   const r = await getReservationByCode(code);
   if (!r) notFound();
   const s = await getSettings();
@@ -38,7 +42,7 @@ export default async function KioskDone({ params, searchParams }: {
         guest_name: r.guest_name, guest_phone: r.guest_phone }}
         settings={{ momo_name: s.momo_name, momo_number: s.momo_number, momo_pattern: s.momo_pattern, whatsapp: s.whatsapp }}
         initialMode={mode ? paymentMode(mode) : preferredPaymentMode(r)} disabled={lost || closed} />
-      <p style={{ marginTop: 18 }}><Link className="btn ghost block" href="/kiosk">Start a new booking</Link></p>
+      <p style={{ marginTop: 18 }}><Link className="btn ghost block" href={tabletMode ? "/kiosk?tablet=1" : "/kiosk"}>Start a new booking</Link></p>
     </div>
   </main>;
 }

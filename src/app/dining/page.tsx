@@ -1,11 +1,13 @@
 import Link from "next/link";
+import { redirectStaffTo } from "@/lib/auth";
 import { SiteHeader, SiteFooter } from "@/components/chrome";
 import { getMenu } from "@/lib/db";
 import { fcfa } from "@/lib/util";
 
-export const revalidate = 60;
+export const dynamic = "force-dynamic";
 
 export default async function Dining() {
+  await redirectStaffTo("/admin/menu", "menu");
   const menu = await getMenu(true);
   const cats = [...new Set(menu.map((m) => m.category))];
   return (

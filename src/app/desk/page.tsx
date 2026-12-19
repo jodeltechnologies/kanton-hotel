@@ -3,6 +3,7 @@ import { ResTable } from "./reservations/ResTable";
 import { getReservations, getRooms, getSettings } from "@/lib/db";
 import { supabaseAdmin } from "@/lib/supabase/admin";
 import { isHoldExpired, money, prettyDate, todayISO } from "@/lib/util";
+import { can } from "@/lib/roles";
 import { requireStaff } from "@/lib/auth";
 
 export const dynamic = "force-dynamic";
@@ -32,7 +33,7 @@ export default async function DeskToday({
       {denied && <div className="notice bad" style={{ marginBottom: 16 }}>That page is not open to your role.</div>}
       <div className="spread">
         <h2>Today · {prettyDate(today)}</h2>
-        <Link className="btn" href="/desk/new">New booking at the desk</Link>
+        {can(staff.role, "reservations") && <Link className="btn" href="/desk/new">New guest reservation</Link>}
       </div>
 
       <div className="grid g4" style={{ margin: "18px 0 24px" }}>

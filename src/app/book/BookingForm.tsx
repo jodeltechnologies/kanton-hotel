@@ -45,8 +45,8 @@ export default function BookingForm({
       <div className="grid booking-layout">
         <div>
           <fieldset>
-            <legend>Room and dates</legend>
-            <label className="field"><span>Room</span>
+            <legend>{atDesk ? "Assign room and stay dates" : "Room and dates"}</legend>
+            <label className="field"><span>{atDesk ? "Room number" : "Room"}</span>
               <select name="roomId" value={roomId} onChange={(e) => { setRoomId(e.target.value); setCustomRate(null); }}>
                 <option value="">Choose a room…</option>
                 {rooms.map((r) => (
@@ -87,21 +87,21 @@ export default function BookingForm({
           </fieldset>
 
           <fieldset>
-            <legend>Who is staying</legend>
-            <label className="field"><span>Full name</span>
-              <input type="text" name="name" placeholder="As on your ID" required /></label>
+            <legend>{atDesk ? "Guest details" : "Who is staying"}</legend>
+            <label className="field"><span>{atDesk ? "Guest full name" : "Full name"}</span>
+              <input type="text" name="name" placeholder={atDesk ? "As on guest ID" : "As on your ID"} required /></label>
             <div className="grid g2" style={{ gap: "0 14px" }}>
-              <label className="field"><span>Phone (the number you will pay with)</span>
+              <label className="field"><span>{atDesk ? "Guest phone number" : "Phone (the number you will pay with)"}</span>
                 <input type="tel" name="phone" placeholder="6XX XXX XXX" required /></label>
-              <label className="field"><span>Email (optional)</span>
+              <label className="field"><span>{atDesk ? "Guest email (optional)" : "Email (optional)"}</span>
                 <input type="email" name="email" /></label>
             </div>
-            <label className="field"><span>Anything we should know? (optional)</span>
+            <label className="field"><span>{atDesk ? "Guest requests / staff notes (optional)" : "Anything we should know? (optional)"}</span>
               <textarea name="note" placeholder="Late arrival, extra mattress, quiet floor…" /></label>
           </fieldset>
 
           <fieldset>
-            <legend>Meals waiting for you (optional)</legend>
+            <legend>{atDesk ? "Guest meal orders (optional)" : "Meals waiting for you (optional)"}</legend>
             <p className="small muted">Tea or coffee breakfast is already included.</p>
             {cats.map((c) => (
               <div key={c}>
@@ -128,7 +128,7 @@ export default function BookingForm({
         </div>
 
         <aside className="panel pad" style={{ position: "sticky", top: 80 }}>
-          <h3>Summary</h3>
+          <h3>{atDesk ? "Reservation summary" : "Summary"}</h3>
           {room ? (
             <div className="sumline">
               <span>{room.name} {room.number}<br />
@@ -141,9 +141,9 @@ export default function BookingForm({
           ))}
           {foodTotal > 0 && <div className="sumline"><span className="muted">Meals</span><b>{fcfa(foodTotal)}</b></div>}
           <div className="sumline total"><span>Total stay</span><span>{fcfa(total)}</span></div>
-          <PaymentChoice mode={mode} onChange={setMode} advance={advance} total={total} advancePercent={advancePercent} />
-          <div className="sumline due"><span>Pay now</span><span>{fcfa(mode === "full" ? total : advance)}</span></div>
-          <div className="sumline small"><span className="muted">Balance after payment</span><span>{fcfa(mode === "full" ? 0 : total - advance)}</span></div>
+          <PaymentChoice mode={mode} onChange={setMode} advance={advance} total={total} advancePercent={advancePercent} atDesk={atDesk} />
+          <div className="sumline due"><span>{atDesk ? "Amount to collect" : "Pay now"}</span><span>{fcfa(mode === "full" ? total : advance)}</span></div>
+          <div className="sumline small"><span className="muted">{atDesk ? "Balance after collection" : "Balance after payment"}</span><span>{fcfa(mode === "full" ? 0 : total - advance)}</span></div>
           <hr />
           {!atDesk && (
             <label className="checkline">
@@ -154,11 +154,11 @@ export default function BookingForm({
             </label>
           )}
           <button className="btn block" style={{ marginTop: 14 }} disabled={pending || !room || !validRate || !total || total > 2147483647}>
-            {pending ? "Saving…" : atDesk ? "Create the booking" : mode === "full" ? "Continue to full payment" : "Reserve with an advance"}
+            {pending ? "Saving…" : atDesk ? "Save guest reservation" : mode === "full" ? "Continue to full payment" : "Reserve with an advance"}
           </button>
           {state.error && <div className="notice bad form-msg">{state.error}</div>}
           <p className="tiny muted" style={{ marginTop: 8 }}>
-            You get a booking code on the next screen. Keep it — reception finds your file with it.
+            {atDesk ? "The next screen opens the guest reservation, where staff can record money received and print a receipt or invoice." : "You get a booking code on the next screen. Keep it for reception."}
           </p>
         </aside>
       </div>

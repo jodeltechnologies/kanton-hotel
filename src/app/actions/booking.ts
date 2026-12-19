@@ -40,7 +40,7 @@ export async function createBooking(_prev: FormState, fd: FormData): Promise<For
     if (!wanted || typeof wanted !== "object" || Array.isArray(wanted)) return { error: "Please select your meals again." };
   } catch { return { error: "Please select your meals again." }; }
 
-  if (!name || normPhone(phone).length < 8) return { error: "Put a full name and a working phone number." };
+  if (!name || normPhone(phone).length < 8) return { error: staff ? "Enter the guest’s full name and working phone number." : "Put a full name and a working phone number." };
   if (!roomId) return { error: "Choose a room." };
   const nights = nightsBetween(checkIn, checkOut);
   if (!/^\d{4}-\d{2}-\d{2}$/.test(checkIn) || !/^\d{4}-\d{2}-\d{2}$/.test(checkOut) || !Number.isFinite(nights) || nights < 1) return { error: "The leaving date has to be after the arrival date." };
@@ -94,8 +94,8 @@ export async function createBooking(_prev: FormState, fd: FormData): Promise<For
     advance_percent: settings.advance_percent, advance_due,
     hold_until: new Date(Date.now() + settings.hold_hours * 3600000).toISOString(),
     history: [
-      { at: new Date().toISOString(), what: `Booking created (${source})`, by: name },
-      { at: new Date().toISOString(), what: `Payment choice: ${mode}`, by: name },
+      { at: new Date().toISOString(), what: staff ? `Booking created for ${name} (${source})` : `Booking created (${source})`, by: staff?.full_name ?? name },
+      { at: new Date().toISOString(), what: `Payment choice: ${mode}`, by: staff?.full_name ?? name },
       ...(staff && room_price !== room.price ? [{ at: new Date().toISOString(), what: `Client rate: ${room.price} → ${room_price} FCFA/night`, by: staff.full_name }] : []),
     ],
   }).select("*").single();
@@ -112,7 +112,10 @@ export async function createBooking(_prev: FormState, fd: FormData): Promise<For
   revalidatePath("/desk/reservations");
   if (source === "walk-in") redirect(`/desk/booking/${code}`);
   const query = new URLSearchParams({ mode, p: normPhone(phone) });
-  if (source === "kiosk") redirect(`/kiosk/${code}?${query}`);
+  if (source === "kiosk") {
+    if (fd.get("tablet") === "1" && (await cookies()).get("kanton_kiosk")?.value === "1") query.set("tablet", "1");
+    redirect(`/kiosk/${code}?${query}`);
+  }
   redirect(`/pay/${code}?${query}`);
 }
 

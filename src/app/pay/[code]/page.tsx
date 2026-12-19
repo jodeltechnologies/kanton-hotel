@@ -1,4 +1,5 @@
 import Link from "next/link";
+import { redirectStaffTo } from "@/lib/auth";
 import { notFound } from "next/navigation";
 import { SiteHeader, SiteFooter } from "@/components/chrome";
 import { ResBadge } from "@/components/bits";
@@ -13,6 +14,7 @@ export default async function PayPage({ params, searchParams }: {
   params: Promise<{ code: string }>; searchParams: Promise<{ mode?: string }>;
 }) {
   const { code } = await params;
+  await redirectStaffTo(`/desk/booking/${encodeURIComponent(code)}`, "reservations");
   const { mode } = await searchParams;
   const r = await getReservationByCode(code);
   if (!r) notFound();

@@ -24,13 +24,14 @@ export async function signIn(_prev: FormState, fd: FormData): Promise<FormState>
     return { error: "This account is switched off. Ask the owner." };
   }
   await supabaseAdmin().from("staff").update({ last_login: new Date().toISOString() }).eq("id", data.user.id);
-  redirect(next);
+  // Only internal staff destinations are valid after staff authentication.
+  redirect(/^\/(desk|admin)(\/|\?|$)/.test(next) && !next.includes("\\") ? next : "/desk");
 }
 
 export async function signOut() {
   const sb = await supabaseServer();
   await sb.auth.signOut();
-  redirect("/");
+  redirect("/login");
 }
 
 /* ---------------- first-run setup ---------------- */

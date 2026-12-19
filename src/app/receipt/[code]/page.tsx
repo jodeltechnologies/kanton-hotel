@@ -1,7 +1,9 @@
 import { notFound } from "next/navigation";
 import ThermalReceipt from "@/components/ThermalReceipt";
+import EditBookingForm from "@/app/desk/booking/[code]/EditBookingForm";
+import { can } from "@/lib/roles";
 import { currentStaff } from "@/lib/auth";
-import { getReservationByCode, getSettings } from "@/lib/db";
+import { availableRooms, getReservationByCode, getRooms, getSettings } from "@/lib/db";
 import { supabaseAdmin } from "@/lib/supabase/admin";
 import { fcfa, normPhone, prettyDate, SOURCE_LABEL } from "@/lib/util";
 import type { Payment } from "@/lib/types";
@@ -11,10 +13,10 @@ export const dynamic = "force-dynamic";
 /** A numbered payment receipt, full invoice, or clearly labelled unpaid booking slip. */
 export default async function ReceiptPage({ params, searchParams }: {
   params: Promise<{ code: string }>;
-  searchParams: Promise<{ r?: string; p?: string; invoice?: string }>;
+  searchParams: Promise<{ r?: string; p?: string; invoice?: string; edited?: string; editError?: string }>;
 }) {
   const { code } = await params;
-  const { r: receiptNo, p, invoice } = await searchParams;
+  const { r: receiptNo, p, invoice, edited, editError } = await searchParams;
   const res = await getReservationByCode(code);
   if (!res) notFound();
   const staff = await currentStaff();
@@ -32,10 +34,31 @@ export default async function ReceiptPage({ params, searchParams }: {
   const title = invoice ? "INVOICE" : payment ? "PAYMENT RECEIPT" : "RESERVATION SLIP";
   const invoiceQuery = new URLSearchParams({ invoice: "1", ...(p ? { p } : {}) });
 
+  const mayEdit = !!staff && can(staff.role, "reservations") && ["held", "confirmed", "checked_in"].includes(res.status);
+  const currentRoom = mayEdit ? (await getRooms()).find((room) => room.id === res.room_id) : undefined;
+  const alternatives = mayEdit ? (await availableRooms(res.check_in, res.check_out)).filter((room) =>
+    room.id !== res.room_id && room.capacity >= res.guests && !["cleaning", "maintenance"].includes(room.status)) : [];
+  const editRooms = currentRoom ? [currentRoom, ...alternatives] : alternatives;
+  const errors: Record<string, string> = {
+    room: "That room is unavailable. Choose another room.",
+    rate: "Enter a valid rate in whole FCFA.",
+    paid: "The new total cannot be less than the payments already received.",
+    closed: "Closed or cancelled reservations cannot be edited.",
+    save: "Changes could not be saved. Refresh and try again.",
+  };
+
   return (
     <ThermalReceipt backHref={staff ? `/desk/booking/${res.code}` : "/find"}
       invoiceHref={!invoice ? `/receipt/${res.code}?${invoiceQuery}` : undefined}
-      label={invoice ? "Print invoice" : payment ? "Print receipt" : "Print reservation slip"}>
+      label={invoice ? "Print invoice" : payment ? "Print receipt" : "Print reservation slip"}
+      editPanel={mayEdit && editRooms.length > 0 ? <>
+        {edited && <div className="notice ok">Booking saved. The document below reflects the updated room and rate.</div>}
+        {editError && <div className="notice bad">{errors[editError] ?? errors.save}</div>}
+        <EditBookingForm key={res.updated_at} code={res.code} rooms={editRooms}
+          roomId={res.room_id ?? ""} rate={res.room_price} nights={res.nights} meals={res.food_total}
+          paid={res.paid} advancePercent={res.advance_percent}
+          printView={{ invoice: !!invoice, receiptNo: payment?.receipt_no }} />
+      </> : undefined}>
       <header className="receipt-header">
         {/* eslint-disable-next-line @next/next/no-img-element */}
         <img className="receipt-logo" src="/logo.png" alt={s.hotel_name} width={150} />

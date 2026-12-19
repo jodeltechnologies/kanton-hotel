@@ -21,3 +21,9 @@ export async function requireStaff(perm?: string): Promise<Staff> {
   if (perm && !can(staff.role, perm)) redirect("/desk?denied=1");
   return staff;
 }
+
+/** Staff sessions use the internal portal instead of public guest pages. */
+export async function redirectStaffTo(path = "/desk", perm = "desk") {
+  const staff = await currentStaff();
+  if (staff) redirect(can(staff.role, perm) ? path : "/desk");
+}

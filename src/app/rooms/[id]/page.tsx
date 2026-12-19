@@ -1,4 +1,5 @@
 import Link from "next/link";
+import { redirectStaffTo } from "@/lib/auth";
 import { notFound } from "next/navigation";
 import { SiteHeader, SiteFooter } from "@/components/chrome";
 import { RoomBadge } from "@/components/bits";
@@ -7,6 +8,7 @@ import { addDays, mediaUrl, money, todayISO } from "@/lib/util";
 
 export default async function RoomPage({ params }: { params: Promise<{ id: string }> }) {
   const { id } = await params;
+  await redirectStaffTo(`/desk/new?room=${encodeURIComponent(id)}`, "reservations");
   const [rooms, s] = await Promise.all([getRooms(true), getSettings()]);
   const room = rooms.find((r) => r.id === id);
   if (!room) notFound();

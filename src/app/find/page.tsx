@@ -1,4 +1,5 @@
 import Link from "next/link";
+import { redirectStaffTo } from "@/lib/auth";
 import { SiteHeader, SiteFooter } from "@/components/chrome";
 import { ResBadge } from "@/components/bits";
 import { supabaseAdmin } from "@/lib/supabase/admin";
@@ -13,6 +14,7 @@ export default async function FindPage({
   searchParams,
 }: { searchParams: Promise<{ code?: string; phone?: string; open?: string }> }) {
   const { code = "", phone = "", open = "" } = await searchParams;
+  await redirectStaffTo(`/desk/reservations?tab=all&q=${encodeURIComponent(open || code || phone)}`, "reservations");
   const s = await getSettings();
 
   let matches: Reservation[] = [];

@@ -1,3 +1,4 @@
+import { redirectStaffTo } from "@/lib/auth";
 import { SiteHeader, SiteFooter } from "@/components/chrome";
 import { RoomCard } from "@/components/bits";
 import { getRooms } from "@/lib/db";
@@ -5,7 +6,7 @@ import { supabaseAdmin } from "@/lib/supabase/admin";
 import { todayISO, addDays } from "@/lib/util";
 import Link from "next/link";
 
-export const revalidate = 15;
+export const dynamic = "force-dynamic";
 
 const CATS = [["all", "All rooms"], ["standard", "Standard"], ["modern", "Modern standard"],
   ["vip", "V.I.P"], ["executive", "Executive V.I.P"]] as const;
@@ -13,6 +14,7 @@ const CATS = [["all", "All rooms"], ["standard", "Standard"], ["modern", "Modern
 export default async function RoomsPage({
   searchParams,
 }: { searchParams: Promise<{ cat?: string }> }) {
+  await redirectStaffTo("/desk/rooms", "rooms");
   const { cat = "all" } = await searchParams;
   const rooms = await getRooms(true);
   const today = todayISO();

@@ -42,7 +42,7 @@ export default async function Reservations({
     <>
       <div className="spread">
         <h2>Bookings</h2>
-        <Link className="btn" href="/desk/new">New booking at the desk</Link>
+        <Link className="btn" href="/desk/new">New guest reservation</Link>
       </div>
       <div className="pill-tabs" style={{ marginTop: 16 }}>
         {TABS.map(([k, l]) => (

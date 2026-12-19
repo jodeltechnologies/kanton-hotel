@@ -12,8 +12,8 @@ import type { Room, Settings } from "@/lib/types";
  * picks a free room, gives their name and phone, and gets a booking code
  * in about thirty seconds.
  */
-export default function KioskPicker({ rooms, settings, checkIn, checkOut }: {
-  rooms: Room[]; settings: Pick<Settings, "checkout_time" | "advance_percent">; checkIn: string; checkOut: string;
+export default function KioskPicker({ rooms, settings, checkIn, checkOut, tablet = false }: {
+  rooms: Room[]; settings: Pick<Settings, "checkout_time" | "advance_percent">; checkIn: string; checkOut: string; tablet?: boolean;
 }) {
   const [state, action, pending] = useActionState<FormState, FormData>(createBooking, {});
   const [room, setRoom] = useState<Room | null>(null);
@@ -58,6 +58,7 @@ export default function KioskPicker({ rooms, settings, checkIn, checkOut }: {
   return (
     <form action={action} className="kiosk-wide">
       <input type="hidden" name="source" value="kiosk" />
+      {tablet && <input type="hidden" name="tablet" value="1" />}
       <input type="hidden" name="roomId" value={room.id} />
       <input type="hidden" name="checkIn" value={checkIn} />
       <input type="hidden" name="checkOut" value={checkOut} />

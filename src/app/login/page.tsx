@@ -1,5 +1,6 @@
 import Link from "next/link";
-import { SiteHeader } from "@/components/chrome";
+import { StaffHeader } from "@/components/chrome";
+import { redirectStaffTo } from "@/lib/auth";
 import LoginForm from "./LoginForm";
 import { supabaseAdmin } from "@/lib/supabase/admin";
 
@@ -8,15 +9,16 @@ export const dynamic = "force-dynamic";
 export default async function LoginPage({
   searchParams,
 }: { searchParams: Promise<{ next?: string; created?: string }> }) {
+  await redirectStaffTo();
   const { next = "/desk", created } = await searchParams;
   const { count } = await supabaseAdmin().from("staff").select("id", { count: "exact", head: true });
 
   return (
     <>
-      <SiteHeader />
+      <StaffHeader signedIn={false} />
       <main className="wrap section narrow">
         <div className="panel pad" style={{ maxWidth: 430, margin: "0 auto" }}>
-          <h2>Front desk</h2>
+          <h2>Staff sign in</h2>
           <p className="small muted">Staff only. The owner creates these accounts.</p>
           {created && <div className="notice ok" style={{ marginBottom: 12 }}>Owner account created. Sign in with it.</div>}
           <LoginForm next={next} />

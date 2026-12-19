@@ -1,5 +1,6 @@
 import Link from "next/link";
 import { getSettings } from "@/lib/db";
+import { InstallAppButton } from "./PwaInstall";
 import { signOut } from "@/app/actions/admin";
 
 export async function SiteHeader() {
@@ -18,6 +19,7 @@ export async function SiteHeader() {
           <Link href="/kiosk">Booking kiosk</Link>
           <Link href="/policy">Booking rules</Link>
           <Link href="/login">Staff sign in</Link>
+          <InstallAppButton dark />
         </nav>
       </div>
     </header>
@@ -77,6 +79,7 @@ export async function StaffHeader({ signedIn = true }: { signedIn?: boolean }) {
           <b>Staff portal</b>
         </Link>
         <nav className="navlinks" aria-label="Staff account">
+          <InstallAppButton dark />
           {signedIn ? (
             <form action={signOut}><button className="btn ghost sm" style={{ color: "var(--on-ink)", borderColor: "var(--on-ink-dim)" }}>Sign out</button></form>
           ) : <Link href="/">Guest website</Link>}

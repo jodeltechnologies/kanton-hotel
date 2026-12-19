@@ -1,4 +1,5 @@
 import Link from "next/link";
+import { InstallAppButton } from "@/components/PwaInstall";
 import { cookies } from "next/headers";
 import { redirectStaffTo } from "@/lib/auth";
 import { validTabletSession, TABLET_COOKIE } from "@/lib/tablet-auth";
@@ -29,7 +30,7 @@ export default async function KioskDone({ params, searchParams }: {
         {/* eslint-disable-next-line @next/next/no-img-element */}
         <img className="logo" src="/logo.png" alt={s.hotel_name} />
       </Link>
-      <Link href="/">Home</Link>
+      <div className="row"><Link href="/">Home</Link><InstallAppButton /></div>
     </div>
     <div className="wrap narrow">
       <div className="panel pad">

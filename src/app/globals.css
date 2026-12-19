@@ -307,3 +307,10 @@ td.acts .btn{margin:2px 3px 2px 0}
   .receipt-sheet *{visibility:visible!important;color:#000!important}
   .receipt-header,.receipt-footer{display:block!important}
 }
+
+/* PWA installation is a browser-only control, never printed. */
+.pwa-install-button{white-space:nowrap}
+.pwa-install-help{position:fixed;z-index:90;bottom:max(16px,env(safe-area-inset-bottom));left:50%;transform:translateX(-50%);width:min(420px,calc(100vw - 28px));padding:18px;background:var(--surface);color:var(--text);border:1px solid var(--line-strong);border-radius:var(--r);box-shadow:0 8px 36px #0004}
+.pwa-install-help p{margin:10px 0 0}
+@media (display-mode:standalone){.pwa-install-button{display:none!important}}
+@media print{.pwa-install-button,.pwa-install-help{display:none!important}}

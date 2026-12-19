@@ -1,5 +1,6 @@
 import type { Metadata, Viewport } from "next";
 import "./globals.css";
+import { PwaRegistration } from "@/components/PwaInstall";
 
 export const metadata: Metadata = {
   title: "Kanton Hotel V.I.P — Home out of Home",
@@ -7,6 +8,8 @@ export const metadata: Metadata = {
     "Reserve a room and your meals at Kanton Hotel V.I.P, Krammer Avenue, Kumba. Free unlimited internet and a smart TV in every room.",
   // src/app/icon.png and src/app/apple-icon.png are picked up automatically;
   // these entries make the tab icon explicit for older browsers too.
+  manifest: "/manifest.webmanifest",
+  appleWebApp: { capable: true, title: "Kanton Hotel", statusBarStyle: "default" },
   icons: {
     icon: [{ url: "/icon.png", type: "image/png" }],
     apple: [{ url: "/apple-icon.png" }],
@@ -36,7 +39,7 @@ export default function RootLayout({ children }: { children: React.ReactNode }) 
           rel="stylesheet"
         />
       </head>
-      <body>{children}</body>
+      <body><PwaRegistration />{children}</body>
     </html>
   );
 }

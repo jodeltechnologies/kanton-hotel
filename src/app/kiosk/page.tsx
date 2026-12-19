@@ -2,6 +2,7 @@ import { validTabletSession, TABLET_COOKIE } from "@/lib/tablet-auth";
 import { redirectStaffTo } from "@/lib/auth";
 import { cookies } from "next/headers";
 import Link from "next/link";
+import { InstallAppButton } from "@/components/PwaInstall";
 import KioskGate from "./KioskGate";
 import KioskPicker from "./KioskPicker";
 import { availableRooms, getSettings } from "@/lib/db";
@@ -23,7 +24,7 @@ export default async function KioskPage({ searchParams }: {
       <div className="kiosk-brand">
         {/* eslint-disable-next-line @next/next/no-img-element */}
         <img className="logo" src="/logo.png" alt={settings.hotel_name} />
-        <Link href="/">Home</Link>
+        <div className="row"><Link href="/">Home</Link><InstallAppButton /></div>
       </div>
       <KioskGate />
     </main>;

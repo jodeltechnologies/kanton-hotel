@@ -47,3 +47,44 @@ Check the reception laptop's RAM, free disk space, Windows edition/build, securi
 update availability, network profile, admin access, and system/printer behaviour
 after restart. Enable disk encryption where supported and keep a recovery key
 securely. Reserve its IP in the router. Keep the computer awake during hotel hours.
+
+## Development stage 2: local database pilot
+
+The local server now uses the SQLite library bundled in Node.js 24, chosen for the
+pilot so Windows does not need Docker or a separately installed database server.
+The production adapter choice remains subject to integration and performance testing.
+The database stores records, local staff credentials, expiring sessions and a durable
+operation log. Reservation, cash payment, check-in, check-out, room status and
+cancellation pilot operations commit together with an outbox record. A retry with
+the same operation UUID returns the prior result, rather than creating a new receipt.
+Local backups use the SQLite backup API and are reopened for integrity checking.
+
+Run all synthetic tests with Node.js 24 or newer:
+
+    node --test offline/*.test.mjs
+
+On the Windows laptop, use the provided `offline/Run-Staging-Tests.ps1` from a trusted
+checkout. It checks Node.js compatibility and runs the test suite. No production
+credentials are required. This script is a test runner, not the production installer.
+
+The loopback staging API is available from `local-server.mjs`; after a trusted
+developer has provisioned a synthetic staging database with LocalStore.bootstrap
+and LocalStore.enroll, start it with:
+
+    node offline/local-server.mjs <staging-database-path>
+
+It listens on 127.0.0.1:3840 only, rejects unrecognised Host and cross-origin POST
+requests, requires staff authentication for desk and transaction routes, and does
+not expose its database or enrollment function over HTTP. The API is not yet
+connected to the existing Next.js pages. Never forward its port to the hotel network.
+
+Limitations: local enrollment is not cloud identity provisioning. The pilot has no
+production import, cloud write/ack endpoint, interface integration, printer driver
+integration, food menu handling, or tablet support yet. The stricter pilot rules
+(require a confirmed booking for check-in, a settled balance for checkout, and
+manager review for paid cancellations) must be reviewed against hotel policy.
+Receipt collisions between cloud and local are checked by the reconciliation
+preflight but cannot be prevented until cloud allocation/coordination is implemented.
+Data is not encrypted by SQLite itself; real use requires protected storage, Windows
+account ACLs and encrypted backups. Test the Windows runner on the reception
+laptop before approving an installer.

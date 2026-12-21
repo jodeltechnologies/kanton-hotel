@@ -116,3 +116,25 @@ check-out, and a clearly marked TEST receipt for checking printer behaviour.
 It does not use the production receipt template or existing account credentials,
 and it is not accessible to tablet devices. It is a manual Windows test launcher,
 not an installed Windows service. The current production code backup is unchanged.
+
+## Approved online reservation policy
+
+Management chose to disable website reservations while the reception server is
+offline and direct customers to call the hotel. `booking-availability.mjs` provides
+a tested fail-closed status rule for a server-received heartbeat no more than
+30 seconds old with no pending local operations. The 30-second timeout is a
+development default. A heartbeat alone cannot instantly detect an internet outage.
+The future production booking endpoint must check an authenticated reception
+lease and coordinate room writes transactionally; the website message is not
+sufficient to prevent a race.
+
+## Supabase staging database
+
+With the owner's approval, a separate KANTON OFFLINE STAGING Supabase project was
+provisioned. `staging-supabase.sql` creates restricted staging-only replica tables
+and an atomic, service-role-only synchronisation function. The SQL test checks
+booking and payment commits, retry idempotency, rollback on stale state and denies
+anonymous/authenticated execution. Fixtures are rolled back. These tables do not
+replace the production hotel schema. A server-side adapter and secure device
+enrollment are still required; never give the service role key to a browser or
+reception laptop. The production site and database have not been changed.

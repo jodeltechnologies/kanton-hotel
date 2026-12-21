@@ -3,6 +3,7 @@
 import { createServer } from 'node:http';
 import { LocalStore } from './local-store.mjs';
 import { resolve } from 'node:path';
+import { readFileSync } from 'node:fs';
 import { pathToFileURL } from 'node:url';
 const COOKIE='kanton_local_session';
 const errorStatus=(error)=> /Authentication required|Invalid login/.test(error.message)?401:
@@ -31,6 +32,14 @@ export function createLocalServer(store){
       const url=new URL(req.url,'http://'+host);
       if(req.method==='POST'&&req.headers.origin!=='http://'+host)
         return send(res,403,{error:'Same-origin request required'});
+      const assets={'/':['pilot.html','text/html'],'/pilot.css':['pilot.css','text/css'],'/pilot.js':['pilot.js','application/javascript']};
+      if(req.method==='GET'&&Object.hasOwn(assets,url.pathname)){
+        const [file,type]=assets[url.pathname];
+        res.writeHead(200,{'Content-Type':type+'; charset=utf-8','Cache-Control':'no-store',
+          'X-Content-Type-Options':'nosniff','Referrer-Policy':'no-referrer',
+          'Content-Security-Policy':"default-src 'self'; script-src 'self'; style-src 'self'; frame-ancestors 'none'; base-uri 'none'; form-action 'self'"});
+        return res.end(readFileSync(new URL(file,import.meta.url)));
+      }
       const token=tokenOf(req);
       if(req.method==='GET'&&url.pathname==='/health')return send(res,200,{mode:'local-staging',cloudSync:false});
       if(req.method==='POST'&&url.pathname==='/login'){
@@ -66,7 +75,7 @@ if(process.argv[1]&&import.meta.url===pathToFileURL(resolve(process.argv[1])).hr
   if(!process.argv[2]){console.error('Usage: node offline/local-server.mjs <staging-database-path>');process.exit(1);}
   const store=new LocalStore(resolve(process.argv[2]));
   const server=createLocalServer(store);
-  server.listen(3840,'127.0.0.1',()=>console.log('KANTON staging API: http://127.0.0.1:3840/health (no cloud sync)'));
+  server.listen(3840,'127.0.0.1',()=>console.log('KANTON reception pilot: http://127.0.0.1:3840/ (no cloud sync)'));
   const close=()=>server.close(()=>{store.close();process.exit(0);});
   process.on('SIGINT',close);process.on('SIGTERM',close);
 }

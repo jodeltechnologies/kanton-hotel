@@ -88,3 +88,31 @@ preflight but cannot be prevented until cloud allocation/coordination is impleme
 Data is not encrypted by SQLite itself; real use requires protected storage, Windows
 account ACLs and encrypted backups. Test the Windows runner on the reception
 laptop before approving an installer.
+
+## Development stage 3: synchronisation simulator and reception pilot
+
+`sync-worker.mjs` processes the durable operation log in order. It leaves every
+operation pending until the receiving database returns a matching operation ID
+and content digest after committing the whole transaction. A lost acknowledgement
+can be retried safely. A conflict or unreachable receiver stops the queue. The
+operation log is retained for audit and SQLite backup.
+
+`staging-replica.mjs` is a second local SQLite database used to verify the transport
+protocol with fictitious records. It tests authorisation, transaction rollback,
+compare-and-swap, duplicate receipts, ledger balances and room overlap. It is
+NOT a production cloud endpoint: real PostgreSQL/Supabase operation validation,
+authenticated device provisioning, online booking coordination, cloud-to-local
+pull, and the live app integration still need staging verification.
+
+A minimal reception pilot is available at http://127.0.0.1:3840 after running
+`offline/Start-Pilot.ps1` from a trusted Windows checkout with Node.js 24.
+The script creates a separate synthetic database under LOCALAPPDATA and prints a
+random pilot password on first launch. Open the URL in a browser; use only
+fictitious names, phone numbers and ID numbers. Keep the launch window open
+while testing. Reopening the pilot retains its test records.
+
+The pilot has a local login, room board, reservations, recording cash, check-in,
+check-out, and a clearly marked TEST receipt for checking printer behaviour.
+It does not use the production receipt template or existing account credentials,
+and it is not accessible to tablet devices. It is a manual Windows test launcher,
+not an installed Windows service. The current production code backup is unchanged.

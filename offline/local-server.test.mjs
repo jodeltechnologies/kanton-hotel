@@ -12,6 +12,12 @@ test('loopback API authenticates, receives operations, serves receipt, rejects c
   const origin='http://127.0.0.1:'+server.address().port;
   const post=(path,body,cookie='',requestOrigin=origin)=>fetch(origin+path,{method:'POST',headers:{'Content-Type':'application/json',Origin:requestOrigin,Cookie:cookie},body:JSON.stringify(body)});
   try{
+    const page=await fetch(origin+'/');
+    assert.equal(page.status,200);
+    assert.match(await page.text(),/Local staging/);
+    assert.match(page.headers.get('content-security-policy'),/frame-ancestors 'none'/);
+    assert.equal((await fetch(origin+'/pilot.js')).status,200);
+    assert.equal((await fetch(origin+'/pilot.css')).status,200);
     assert.equal((await fetch(origin+'/desk')).status,401);
     assert.equal((await post('/login',{username:'test',password:'synthetic-pass-123'},'','http://other.example')).status,403);
     const login=await post('/login',{username:'test',password:'synthetic-pass-123'});

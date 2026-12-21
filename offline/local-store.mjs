@@ -55,6 +55,10 @@ export class LocalStore {
         actor TEXT NOT NULL,action TEXT NOT NULL,request TEXT NOT NULL,changes TEXT NOT NULL,result TEXT NOT NULL,
         created_at TEXT NOT NULL);
       CREATE TABLE IF NOT EXISTS meta(key TEXT PRIMARY KEY,value TEXT NOT NULL);
+      CREATE TABLE IF NOT EXISTS sync_ack(
+        operation_id TEXT PRIMARY KEY REFERENCES operations(id),
+        digest TEXT NOT NULL, acknowledged_at TEXT NOT NULL
+      );
     `);
   }
   close(){this.db.close();}
@@ -130,7 +134,7 @@ export class LocalStore {
   snapshotInternal(){return Object.fromEntries(['rooms','reservations','payments'].map(k=>[k,this.list(k)]));}
   pending(token){
     this.staff(token,'reports');
-    return this.db.prepare('SELECT seq,id,actor,action,created_at FROM operations ORDER BY seq').all();
+    return this.db.prepare('SELECT seq,id,actor,action,created_at FROM operations WHERE id NOT IN (SELECT operation_id FROM sync_ack) ORDER BY seq').all();
   }
   async backupTo(token,path){
     this.staff(token,'reports');

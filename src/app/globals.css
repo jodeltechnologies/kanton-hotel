@@ -312,6 +312,28 @@ td.acts .btn{margin:2px 3px 2px 0}
     break-before:auto;break-after:auto;-webkit-print-color-adjust:exact;print-color-adjust:exact}
   .receipt-sheet *{visibility:visible!important;color:#000!important}
   .receipt-header,.receipt-footer{display:block!important}
+  /* Fit ordinary booking receipts on a single 297 mm POS-58C form.
+     Keep text readable and avoid forced breaks or large vertical gaps. */
+  .receipt-sheet{font:11px/1.22 Arial,Helvetica,sans-serif!important;orphans:1;widows:1}
+  .receipt-logo{width:30mm;max-height:15mm;object-fit:contain}
+  .receipt-header{padding-bottom:1.2mm}
+  .receipt-header h1{font-size:13px;margin:1mm 0}
+  .receipt-header h2{font-size:11px;margin:1.4mm 0 .5mm}
+  .receipt-details{padding:1.5mm 0}
+  .receipt-items h3{font-size:11px;margin:1mm 0}
+  .receipt-item{padding:1mm 0}
+  .receipt-item>div{font-size:10.5px;margin:.4mm 0}
+  .receipt-item .receipt-value{margin-top:.4mm}
+  .receipt-totals{margin-top:1.4mm}
+  .receipt-line{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1fr);align-items:baseline;gap:1mm;padding:.6mm 0}
+  .receipt-value{font-size:11.5px;margin-top:0;line-height:1.2}
+  .receipt-line .receipt-value{text-align:right}
+  .receipt-line.strong{padding-top:.8mm;margin-top:.5mm}
+  .receipt-payment-log{margin:1.2mm 0}
+  .receipt-payment-entry{margin:.7mm 0}
+  .receipt-footer{margin-top:1.1mm;padding-top:1.2mm}
+  .receipt-footer p{margin:0 0 .9mm}
+  .receipt-footer p:last-child{margin-bottom:0}
 }
 
 /* PWA installation is a browser-only control, never printed. */

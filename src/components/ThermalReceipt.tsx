@@ -52,7 +52,7 @@ export default function ThermalReceipt({ children, backHref, invoiceHref, label,
           {invoiceHref && <Link className="btn ghost" href={invoiceHref}>See the full invoice</Link>}
         </div>
         <p className="small muted">Match the paper width to your thermal printer. The compact layout keeps amounts
-          inside a 48 mm print area. For POS-58C, select 58(48) mm paper in the printer settings, use 100% scale, no margins, and turn off browser headers and footers.</p>
+          inside a 48 mm print area. For POS-58C, use the 58(48) mm roll, no margins, 100% scale and turn off browser headers and footers. If your driver supports continuous roll paper, choose it to avoid feeding unused paper.</p>
       </div>
       <article className="receipt-sheet" ref={sheet}>{children}</article>
     </main>

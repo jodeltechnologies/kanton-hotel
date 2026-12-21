@@ -297,13 +297,19 @@ td.acts .btn{margin:2px 3px 2px 0}
 .receipt-footer p{margin:0 0 2mm}
 
 @media print{
+  /* Use the selected printer's actual form, not a competing custom page height. */
   @page{size:auto;margin:0}
   html,body{background:#fff!important;color:#000!important;margin:0!important;padding:0!important;height:auto!important;overflow:visible!important}
   .noprint,.no-print,.topbar,.foot,.side,.toast,.modal{display:none!important}
-  .receipt-page{page:thermal-receipt;padding:0!important;margin:0!important;background:#fff!important;width:100%!important;max-width:100%!important}
+  body:has(>.receipt-page)>:not(.receipt-page){display:none!important}
+  .receipt-page{display:block!important;page:auto;padding:0!important;margin:0!important;background:#fff!important;width:100%!important;max-width:100%!important;height:auto!important;min-height:0!important;overflow:visible!important}
+  /* POS-58C exposes a 48 mm printable area on its 58 mm roll. */
+  .receipt-page[data-paper="58"]{--receipt-print-width:48mm}
+  .receipt-page[data-paper="80"]{--receipt-print-width:72mm}
   .receipt-sheet{display:block!important;visibility:visible!important;position:static!important;margin:0!important;
-    width:var(--receipt-width)!important;max-width:100%!important;box-sizing:border-box!important;box-shadow:none!important;background:#fff!important;color:#000!important;
-    -webkit-print-color-adjust:exact;print-color-adjust:exact}
+    width:var(--receipt-print-width,48mm)!important;max-width:100%!important;padding:1mm!important;height:auto!important;min-height:0!important;
+    box-sizing:border-box!important;box-shadow:none!important;background:#fff!important;color:#000!important;
+    break-before:auto;break-after:auto;-webkit-print-color-adjust:exact;print-color-adjust:exact}
   .receipt-sheet *{visibility:visible!important;color:#000!important}
   .receipt-header,.receipt-footer{display:block!important}
 }

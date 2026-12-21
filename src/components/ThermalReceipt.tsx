@@ -10,7 +10,6 @@ export default function ThermalReceipt({ children, backHref, invoiceHref, label,
   const [paper, setPaper] = useState<"58" | "80">("58");
   const [printing, setPrinting] = useState(false);
   const sheet = useRef<HTMLElement>(null);
-  const pageStyle = useRef<HTMLStyleElement>(null);
 
   useEffect(() => {
     try {
@@ -19,23 +18,6 @@ export default function ThermalReceipt({ children, backHref, invoiceHref, label,
       if (saved === "58" || saved === "80") setPaper(saved);
     } catch { /* Printing also works when browser storage is unavailable. */ }
   }, []);
-
-  useEffect(() => {
-    const measure = () => {
-      if (!sheet.current || !pageStyle.current) return;
-      const height = Math.max(60, Math.ceil(sheet.current.getBoundingClientRect().height * 25.4 / 96) + 6);
-      // Keep the same CSS page rule while printing. Replacing the stylesheet during
-      // beforeprint can make the browser lose the custom paper size.
-      const rule = pageStyle.current.sheet?.cssRules[0] as CSSPageRule | undefined;
-      const size = `${paper}mm ${height}mm`;
-      if (rule?.style && rule.style.getPropertyValue("size") !== size) rule.style.setProperty("size", size);
-    };
-    measure();
-    const observer = new ResizeObserver(measure);
-    if (sheet.current) observer.observe(sheet.current);
-    window.addEventListener("beforeprint", measure);
-    return () => { observer.disconnect(); window.removeEventListener("beforeprint", measure); };
-  }, [paper]);
 
   async function print() {
     setPrinting(true);
@@ -51,7 +33,6 @@ export default function ThermalReceipt({ children, backHref, invoiceHref, label,
 
   return (
     <main className="receipt-page" data-paper={paper}>
-      <style ref={pageStyle}>{`@page thermal-receipt { size: ${paper}mm 300mm; margin: 0; }`}</style>
       {editPanel && <div className="receipt-toolbar noprint" style={{ maxWidth: 680 }}>{editPanel}</div>}
       <div className="receipt-toolbar noprint">
         <div className="row">
@@ -71,7 +52,7 @@ export default function ThermalReceipt({ children, backHref, invoiceHref, label,
           {invoiceHref && <Link className="btn ghost" href={invoiceHref}>See the full invoice</Link>}
         </div>
         <p className="small muted">Match the paper width to your thermal printer. The compact layout keeps amounts
-          inside a 48 mm print area. Use 100% scale, no extra margins, and turn off browser headers and footers.</p>
+          inside a 48 mm print area. For POS-58C, select 58(48) mm paper in the printer settings, use 100% scale, no margins, and turn off browser headers and footers.</p>
       </div>
       <article className="receipt-sheet" ref={sheet}>{children}</article>
     </main>

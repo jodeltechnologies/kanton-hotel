@@ -138,3 +138,25 @@ anonymous/authenticated execution. Fixtures are rolled back. These tables do not
 replace the production hotel schema. A server-side adapter and secure device
 enrollment are still required; never give the service role key to a browser or
 reception laptop. The production site and database have not been changed.
+
+## Development stage 4: HTTPS staging transport and printer pilot
+
+The staging Edge Function kanton-offline-sync accepts authenticated devices
+with an expiring, revocable, high-entropy device credential. A hash only is
+stored in Supabase. The function holds the service-role key on the server,
+checks the envelope digest, and calls the restricted device-apply function.
+Unauthorised callers cannot write. The staged receiving transaction checks actor
+identity, version conflicts, the payment ledger and booking overlaps.
+
+An HTTPS end-to-end test from a local SQLite database to the actual staging
+project committed a synthetic booking and cash payment, rejected an unknown
+device and accepted a replay without a duplicate. The temporary test device
+was revoked. These tests do not touch production tables.
+
+The Windows pilot has launchers, optional device registration, automatic
+staging sync every 15 seconds, and a receipt preview based on the existing
+KANTON thermal receipt CSS and logo. Physical print testing is still required.
+The existing online app's real guest, staff, menu and room data are not
+imported. Online booking enforcement, real cloud-to-local pull and production
+transaction integration remain release gates. No claim of production readiness
+is made.

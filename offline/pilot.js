@@ -19,14 +19,25 @@ async function operate(action,input){
  finally{busy=false;}
 }
 async function showReceipt(id){
- const r=await api('/receipt/'+id);const d=$('receiptDetails');d.replaceChildren();
- for(const [k,v] of Object.entries({'Hotel':'KANTON HOTEL V.I.P.','Receipt':r.payment.receipt_no,'Guest':r.reservation.guest_name,'Room':r.reservation.room_label,'Amount received':cash(r.payment.amount),'Balance':cash(r.reservation.total-r.reservation.paid),'Cashier':r.payment.taken_by_name,'Status':'TEST ONLY · NOT VALID FOR PAYMENT'})){
-  d.append(el('p',k+': '+v));
- }
+ const r=await api('/receipt/'+id),p=r.payment,b=r.reservation,d=$('receiptDetails');d.replaceChildren();
+ const header=el('header',undefined,'receipt-header');
+ const logo=el('img');logo.src='/logo.png';logo.alt='KANTON';logo.className='receipt-logo';
+ header.append(logo,el('h1','KANTON HOTEL V.I.P.'),el('div','Krammer Avenue, Kumba'),el('h2','TEST PAYMENT RECEIPT'),el('div','No. '+p.receipt_no),el('div',new Date(p.created_at).toLocaleString('en-GB',{timeZone:'Africa/Douala'})));
+ const details=el('section',undefined,'receipt-details');
+ for(const [k,v] of Object.entries({'Guest':b.guest_name,'Phone':b.guest_phone,'Booking':b.code,'Room':b.room_label+' ('+b.room_name+')','Arrival':b.check_in,'Departure':b.check_out,'Stay':b.nights+' night(s)','Booked':'At the desk'}))details.append(el('div',k+': '+v));
+ const charges=el('section',undefined,'receipt-items'),item=el('div',undefined,'receipt-item');
+ charges.append(el('h3','Charges'));item.append(el('b','Room '+b.room_label),el('div',b.nights+' night(s) × '+cash(b.room_price)),el('b',cash(b.room_total),'receipt-value'));charges.append(item);
+ const totals=el('section',undefined,'receipt-totals');
+ for(const [k,v] of Object.entries({'Total stay':b.total,'Received now':p.amount,'Total received':b.paid,'Balance due':b.total-b.paid})){const row=el('div',undefined,'receipt-line strong');row.append(el('span',k),el('b',cash(v),'receipt-value'));totals.append(row)}
+ totals.append(el('div','Method: '+p.method));
+ const footer=el('footer',undefined,'receipt-footer');footer.append(el('p','Served by '+p.taken_by_name),el('p','TEST ONLY · NOT VALID FOR PAYMENT'),el('p','Thank you for choosing KANTON HOTEL V.I.P.'));
+ d.append(header,details,charges,totals,footer);
  $('receipt').hidden=false;$('receipt').scrollIntoView();
 }
+
 async function load(){
- const data=await api('/desk');current=data;const role=data.actor.role;
+ const data=await api('/desk');current=data;
+ const health=await api('/health');$('mode').textContent='Test records only · '+(health.cloudSync?'Staging sync: '+health.state:'Local only');const role=data.actor.role;
  $('login').hidden=true;$('desk').hidden=false;$('logout').hidden=false;
  $('staff').textContent=data.actor.name+' · '+role;
  $('bookingSection').hidden=role==='housekeeping';
@@ -58,6 +69,7 @@ $('loginForm').addEventListener('submit',async e=>{e.preventDefault();message(''
 $('bookForm').addEventListener('submit',e=>{e.preventDefault();const input=Object.fromEntries(new FormData(e.target));input.guests=Number(input.guests);if(input.roomRate==='')delete input.roomRate;else input.roomRate=Number(input.roomRate);operate('book',input)});
 $('refresh').addEventListener('click',()=>load().catch(e=>message(e.message)));
 $('logout').addEventListener('click',async()=>{await api('/logout',{});$ ('receipt').hidden=true;$('desk').hidden=true;$('logout').hidden=true;$('login').hidden=false;message('');});
-$('print').addEventListener('click',()=>window.print());$('closeReceipt').addEventListener('click',()=>$('receipt').hidden=true);
+$('paper').addEventListener('change',()=>{$('receipt').dataset.paper=$('paper').value;});
+$('print').addEventListener('click',async()=>{try{await $('receiptDetails').querySelector('img')?.decode()}catch{}await new Promise(resolve=>requestAnimationFrame(()=>requestAnimationFrame(resolve)));window.print()});$('closeReceipt').addEventListener('click',()=>$('receipt').hidden=true);
 $('bookForm').elements.checkIn.value=day();$('bookForm').elements.checkOut.value=new Date(Date.parse(day()+'T00:00:00Z')+86400000).toISOString().slice(0,10);
 load().catch(()=>{});

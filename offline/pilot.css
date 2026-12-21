@@ -1,1 +1,82 @@
-*{box-sizing:border-box}body{margin:0;background:#f2f5f8;color:#14202e;font:15px/1.5 system-ui,sans-serif}header{background:#0d1826;color:white;display:flex;align-items:center;gap:16px;padding:16px 5%;flex-wrap:wrap}header strong{font-size:24px;letter-spacing:3px}header div span{display:block;font-size:10px;letter-spacing:1px;color:#b6c7d8}.mode{margin-left:auto;font-size:12px;border:1px solid #d7aa65;border-radius:4px;color:#ffdaa0;padding:6px 10px}main{max-width:1180px;margin:auto;padding:28px 20px}h1{margin:0;font-size:30px}h2{font-size:19px;margin:0 0 16px}p{margin:4px 0 12px;color:#536478}section{margin-bottom:20px}#login{max-width:420px;margin:40px auto;background:white;padding:24px;border:1px solid #dce4ed;border-radius:12px}form{display:grid;gap:12px;margin-top:16px}label{display:grid;gap:4px;font-size:13px;font-weight:600}input,select,button{font:inherit;border:1px solid #c9d4de;border-radius:6px;padding:9px 12px;background:white;color:#14202e}button{cursor:pointer;font-weight:600;color:white;background:#a80f22;border:0}button:hover{background:#850b1a}button:disabled{opacity:.5;cursor:not-allowed}.heading{display:flex;align-items:center;justify-content:space-between}.stats{display:grid;grid-template-columns:repeat(4,1fr);gap:12px;margin:20px 0}.stats div,.workspace>section,#desk>section{background:white;border:1px solid #dce4ed;border-radius:10px;padding:18px}.stats span{color:#536478;font-size:13px;display:block}.stats strong{font-size:28px}.workspace{display:grid;grid-template-columns: minmax(240px,1fr) minmax(0,2fr);gap:16px}.pair{display:grid;grid-template-columns:1fr 1fr;gap:8px}.pair input{width:100%;min-width:0}.booking,.room{border:1px solid #dce4ed;border-radius:7px;padding:12px;margin:0 0 9px}.booking strong,.room strong{display:block}.muted{color:#536478;font-size:13px}.actions{display:flex;gap:6px;flex-wrap:wrap;margin-top:8px}.actions button{font-size:12px;padding:7px 10px}.roomgrid{display:grid;grid-template-columns:repeat(auto-fit,minmax(140px,1fr));gap:8px}.room{margin:0}.room select{width:100%;margin-top:8px}#message{color:#a80f22;font-weight:600;min-height:22px}#receipt{background:white;padding:20px;border:1px solid #b9c8d7;max-width:420px;margin:20px auto}#receipt button{margin-right:8px}[hidden]{display:none!important}@media(max-width:720px){.workspace{grid-template-columns:1fr}.stats{grid-template-columns:repeat(2,1fr)}}@media print{body>*{display:none!important}body>main{display:block!important;margin:0;padding:0;max-width:none}main>*{display:none!important}#receipt:not([hidden]){display:block!important;border:none;padding:0;max-width:100%;margin:0;color:#000}#receipt button{display:none!important}@page{margin:5mm}}
+*{box-sizing:border-box}body{margin:0;background:#f2f5f8;color:#14202e;font:15px/1.5 system-ui,sans-serif}header{background:#0d1826;color:white;display:flex;align-items:center;gap:16px;padding:16px 5%;flex-wrap:wrap}header strong{font-size:24px;letter-spacing:3px}header div span{display:block;font-size:10px;letter-spacing:1px;color:#b6c7d8}.mode{margin-left:auto;font-size:12px;border:1px solid #d7aa65;border-radius:4px;color:#ffdaa0;padding:6px 10px}main{max-width:1180px;margin:auto;padding:28px 20px}h1{margin:0;font-size:30px}h2{font-size:19px;margin:0 0 16px}p{margin:4px 0 12px;color:#536478}section{margin-bottom:20px}#login{max-width:420px;margin:40px auto;background:white;padding:24px;border:1px solid #dce4ed;border-radius:12px}form{display:grid;gap:12px;margin-top:16px}label{display:grid;gap:4px;font-size:13px;font-weight:600}input,select,button{font:inherit;border:1px solid #c9d4de;border-radius:6px;padding:9px 12px;background:white;color:#14202e}button{cursor:pointer;font-weight:600;color:white;background:#a80f22;border:0}button:hover{background:#850b1a}button:disabled{opacity:.5;cursor:not-allowed}.heading{display:flex;align-items:center;justify-content:space-between}.stats{display:grid;grid-template-columns:repeat(4,1fr);gap:12px;margin:20px 0}.stats div,.workspace>section,#desk>section{background:white;border:1px solid #dce4ed;border-radius:10px;padding:18px}.stats span{color:#536478;font-size:13px;display:block}.stats strong{font-size:28px}.workspace{display:grid;grid-template-columns: minmax(240px,1fr) minmax(0,2fr);gap:16px}.pair{display:grid;grid-template-columns:1fr 1fr;gap:8px}.pair input{width:100%;min-width:0}.booking,.room{border:1px solid #dce4ed;border-radius:7px;padding:12px;margin:0 0 9px}.booking strong,.room strong{display:block}.muted{color:#536478;font-size:13px}.actions{display:flex;gap:6px;flex-wrap:wrap;margin-top:8px}.actions button{font-size:12px;padding:7px 10px}.roomgrid{display:grid;grid-template-columns:repeat(auto-fit,minmax(140px,1fr));gap:8px}.room{margin:0}.room select{width:100%;margin-top:8px}#message{color:#a80f22;font-weight:600;min-height:22px}#receipt{background:white;padding:20px;border:1px solid #b9c8d7;max-width:420px;margin:20px auto}#receipt button{margin-right:8px}[hidden]{display:none!important}@media(max-width:720px){.workspace{grid-template-columns:1fr}.stats{grid-template-columns:repeat(2,1fr)}}
+.receipt-page{--receipt-width:58mm;--receipt-side-padding:5mm;padding:20px 12px 40px}
+.receipt-page[data-paper="80"]{--receipt-width:80mm;--receipt-side-padding:4mm}
+.receipt-toolbar{max-width:1000px;margin:0 auto 20px}
+.receipt-toolbar p{margin:12px 0 0}
+.receipt-paper{display:flex;gap:8px;align-items:center;font-size:.85rem}
+.receipt-paper select{width:auto}
+.receipt-sheet{width:var(--receipt-width);max-width:100%;margin:0 auto;padding:3mm var(--receipt-side-padding);background:#fff;color:#000;
+  font:12px/1.4 Arial,Helvetica,sans-serif;box-shadow:0 2px 12px rgba(0,0,0,.12);overflow-wrap:anywhere}
+.receipt-sheet h1,.receipt-sheet h2{font-family:Arial,Helvetica,sans-serif;color:#000;letter-spacing:0}
+.receipt-header{text-align:center;border-bottom:1px dashed #000;padding-bottom:3mm}
+.receipt-header h1{font-size:14px;line-height:1.2;margin:2mm 0}
+.receipt-header h2{font-size:12px;line-height:1.2;margin:3mm 0 1mm}
+.receipt-logo{width:36mm;max-width:80%;height:auto;margin:0 auto;filter:grayscale(1)}
+.receipt-details{padding:3mm 0}
+/* A single column keeps every amount away from the roll's right edge. */
+.receipt-items{width:100%;min-width:0;border-top:1px dashed #000}
+.receipt-items h3{font:700 12px/1.4 Arial,Helvetica,sans-serif;margin:2mm 0}
+.receipt-item{padding:2mm 0;border-bottom:1px dashed #777;break-inside:avoid}
+.receipt-item>div{font-size:11px;margin:1mm 0}
+.receipt-totals{margin-top:3mm}
+.receipt-line{display:block;min-width:0;max-width:100%;padding:1mm 0;break-inside:avoid}
+.receipt-value{display:block;margin-top:1mm;font-size:13px;font-weight:700;text-align:left;max-width:100%;white-space:normal;overflow-wrap:anywhere}
+.receipt-line.strong{border-top:1px dashed #000;padding-top:2mm;margin-top:1mm}
+.receipt-payment-log{margin:3mm 0}
+.receipt-payment-entry{margin:2mm 0;break-inside:avoid}
+.receipt-footer{text-align:center;border-top:1px dashed #000;margin-top:3mm;padding-top:3mm}
+.receipt-footer p{margin:0 0 2mm}
+
+@media print{
+  /* Use the selected printer's actual form, not a competing custom page height. */
+  @page{size:auto;margin:0}
+  html,body{background:#fff!important;color:#000!important;margin:0!important;padding:0!important;height:auto!important;overflow:visible!important}
+  .noprint,.no-print,.topbar,.foot,.side,.toast,.modal{display:none!important}
+  body:has(>.receipt-page)>:not(.receipt-page){display:none!important}
+  .receipt-page{display:block!important;page:auto;padding:0!important;margin:0!important;background:#fff!important;width:100%!important;max-width:100%!important;height:auto!important;min-height:0!important;overflow:visible!important}
+  /* POS-58C exposes a 48 mm printable area on its 58 mm roll. */
+  .receipt-page[data-paper="58"]{--receipt-print-width:48mm}
+  .receipt-page[data-paper="80"]{--receipt-print-width:72mm}
+  .receipt-sheet{display:block!important;visibility:visible!important;position:static!important;margin:0!important;
+    width:var(--receipt-print-width,48mm)!important;max-width:100%!important;padding:1mm!important;height:auto!important;min-height:0!important;
+    box-sizing:border-box!important;box-shadow:none!important;background:#fff!important;color:#000!important;
+    break-before:auto;break-after:auto;-webkit-print-color-adjust:exact;print-color-adjust:exact}
+  .receipt-sheet *{visibility:visible!important;color:#000!important}
+  .receipt-header,.receipt-footer{display:block!important}
+  /* Fit ordinary booking receipts on a single 297 mm POS-58C form.
+     Keep text readable and avoid forced breaks or large vertical gaps. */
+  .receipt-sheet{font:11px/1.22 Arial,Helvetica,sans-serif!important;orphans:1;widows:1}
+  .receipt-logo{width:30mm;max-height:15mm;object-fit:contain}
+  .receipt-header{padding-bottom:1.2mm}
+  .receipt-header h1{font-size:13px;margin:1mm 0}
+  .receipt-header h2{font-size:11px;margin:1.4mm 0 .5mm}
+  .receipt-details{padding:1.5mm 0}
+  .receipt-items h3{font-size:11px;margin:1mm 0}
+  .receipt-item{padding:1mm 0}
+  .receipt-item>div{font-size:10.5px;margin:.4mm 0}
+  .receipt-item .receipt-value{margin-top:.4mm}
+  .receipt-totals{margin-top:1.4mm}
+  .receipt-line{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1fr);align-items:baseline;gap:1mm;padding:.6mm 0}
+  .receipt-value{font-size:11.5px;margin-top:0;line-height:1.2}
+  .receipt-line .receipt-value{text-align:right}
+  .receipt-line.strong{padding-top:.8mm;margin-top:.5mm}
+  .receipt-payment-log{margin:1.2mm 0}
+  .receipt-payment-entry{margin:.7mm 0}
+  .receipt-footer{margin-top:1.1mm;padding-top:1.2mm}
+  .receipt-footer p{margin:0 0 .9mm}
+  .receipt-footer p:last-child{margin-bottom:0}
+}
+
+
+#receipt{border:0;background:transparent;max-width:none;padding:0;margin:20px auto}
+#receipt .receipt-toolbar{max-width:420px}
+#receipt .receipt-header{background:#fff;color:#000;padding:0 0 3mm;display:block}
+#receipt .receipt-sheet p{color:#000}
+@media print{
+  header,.heading,.stats,#login,#desk,#message{display:none!important}
+  main{max-width:none!important;margin:0!important;padding:0!important}
+  #receipt:not([hidden]){display:block!important}
+  #receipt .receipt-toolbar{display:none!important}
+  #receipt .receipt-header{display:block!important;padding-bottom:1.2mm}
+  #receipt .receipt-sheet{width:var(--receipt-print-width,48mm)!important}
+}

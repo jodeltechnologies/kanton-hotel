@@ -1,0 +1,31 @@
+KANTON HOTEL V.I.P. - WINDOWS RECEPTION PILOT
+TEST DATA ONLY - NOT FOR REAL HOTEL TRANSACTIONS
+
+1. Extract the entire ZIP to a folder on the reception laptop. Do not run
+   the scripts directly inside the ZIP.
+2. Install Node.js 24 for Windows from the official Node.js website if it
+   is not already installed. The pilot uses the built-in SQLite runtime.
+3. For local testing, open the offline folder and double-click
+   Start-KANTON-Pilot.cmd. The first run prints a randomly generated
+   temporary password for username pilot. Keep the password privately.
+4. Open http://127.0.0.1:3840 in the browser and sign in.
+5. Use fictitious guest names, phone numbers and ID numbers only.
+   Create a reservation, record cash, check in, check out, and print a
+   clearly labelled TEST receipt. Choose 58 mm or 80 mm to match the
+   receipt printer. Turn off browser page headers and footers.
+6. Disconnect the internet and try the same operations. Reconnect the
+   internet and restart the application. Test records persist locally.
+7. To test cloud synchronisation, START WITH A FRESH PILOT before creating
+   bookings: double-click Prepare-KANTON-Cloud.cmd. Send only
+   device-registration.json to the developer. Do not send device-private.json
+   or the temporary password. Wait for device registration confirmation.
+8. After confirmation, double-click Start-KANTON-Cloud-Pilot.cmd. It uses
+   the separate staging cloud, not the live KANTON database. Reconnect
+   the internet after creating test transactions. Check the pending count.
+9. Stop the pilot with Ctrl+C in its command window. Do not delete the
+   folder in LOCALAPPDATA if you want to retain the pilot records.
+
+This manual launcher is not a production Windows service or installer.
+The pilot has not yet been tested on the reception laptop or POS printer.
+It never changes the live KANTON application and does not accept real guests.
+The LAN and tablet integration are not enabled.

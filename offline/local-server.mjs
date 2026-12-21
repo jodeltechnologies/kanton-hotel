@@ -2,6 +2,8 @@
 // HTTPS, a private network firewall and production enrollment are implemented.
 import { createServer } from 'node:http';
 import { LocalStore } from './local-store.mjs';
+import { createCloudTransport } from './cloud-transport.mjs';
+import { syncPending } from './sync-worker.mjs';
 import { resolve } from 'node:path';
 import { readFileSync } from 'node:fs';
 import { pathToFileURL } from 'node:url';
@@ -22,7 +24,7 @@ async function readJSON(req){
   for await(const chunk of req){size+=chunk.length;if(size>16384)throw Error('Request too large');chunks.push(chunk);}
   return JSON.parse(Buffer.concat(chunks).toString('utf8'));
 }
-export function createLocalServer(store){
+export function createLocalServer(store,status=()=>({mode:"local-staging",cloudSync:false,state:"local-only"})){
   const failures=new Map();
   const server=createServer({requestTimeout:10000,headersTimeout:5000},async(req,res)=>{
     try{
@@ -32,16 +34,16 @@ export function createLocalServer(store){
       const url=new URL(req.url,'http://'+host);
       if(req.method==='POST'&&req.headers.origin!=='http://'+host)
         return send(res,403,{error:'Same-origin request required'});
-      const assets={'/':['pilot.html','text/html'],'/pilot.css':['pilot.css','text/css'],'/pilot.js':['pilot.js','application/javascript']};
+      const assets={'/':['pilot.html','text/html'],'/pilot.css':['pilot.css','text/css'],'/pilot.js':['pilot.js','application/javascript'],'/logo.png':['../public/logo.png','image/png']};
       if(req.method==='GET'&&Object.hasOwn(assets,url.pathname)){
         const [file,type]=assets[url.pathname];
-        res.writeHead(200,{'Content-Type':type+'; charset=utf-8','Cache-Control':'no-store',
+        res.writeHead(200,{'Content-Type':type==='image/png'?type:type+'; charset=utf-8','Cache-Control':'no-store',
           'X-Content-Type-Options':'nosniff','Referrer-Policy':'no-referrer',
           'Content-Security-Policy':"default-src 'self'; script-src 'self'; style-src 'self'; frame-ancestors 'none'; base-uri 'none'; form-action 'self'"});
         return res.end(readFileSync(new URL(file,import.meta.url)));
       }
       const token=tokenOf(req);
-      if(req.method==='GET'&&url.pathname==='/health')return send(res,200,{mode:'local-staging',cloudSync:false});
+      if(req.method==='GET'&&url.pathname==='/health')return send(res,200,status());
       if(req.method==='POST'&&url.pathname==='/login'){
         const input=await readJSON(req),key=req.socket.remoteAddress??'loopback',time=Date.now();
         let window=failures.get(key);
@@ -74,8 +76,27 @@ export function createLocalServer(store){
 if(process.argv[1]&&import.meta.url===pathToFileURL(resolve(process.argv[1])).href){
   if(!process.argv[2]){console.error('Usage: node offline/local-server.mjs <staging-database-path>');process.exit(1);}
   const store=new LocalStore(resolve(process.argv[2]));
-  const server=createLocalServer(store);
+  let syncState={mode:'local-staging',cloudSync:false,state:'local-only'};
+  let timer=null,running=false,stopping=false;
+  const config=process.env.KANTON_PILOT_DEVICE_FILE;
+  if(config){
+    if(!resolve(process.argv[2]).endsWith('kanton-synthetic-pilot.sqlite'))throw Error('Cloud pilot accepts synthetic database only');
+    const {token}=JSON.parse(readFileSync(config,'utf8'));
+    const transport=createCloudTransport({url:'https://hfpacajltgyemwgsjfcc.supabase.co/functions/v1/kanton-offline-sync',token});
+    syncState={mode:'local-staging',cloudSync:true,state:'waiting-for-sync'};
+    const run=async()=>{
+      if(running||stopping)return;
+      running=true;
+      try {
+        const outcome=await syncPending(store,transport);
+        syncState={mode:'local-staging',cloudSync:true,state:outcome.status,lastAttempt:new Date().toISOString(),...(outcome.reason?{reason:outcome.reason}:{})};
+      }catch{syncState={mode:'local-staging',cloudSync:true,state:'unreachable'};}
+      finally{running=false;}
+    };
+    timer=setInterval(run,15000);void run();
+  }
+  const server=createLocalServer(store,()=>syncState);
   server.listen(3840,'127.0.0.1',()=>console.log('KANTON reception pilot: http://127.0.0.1:3840/ (no cloud sync)'));
-  const close=()=>server.close(()=>{store.close();process.exit(0);});
+  const close=()=>{stopping=true;if(timer)clearInterval(timer);server.close(()=>{const finish=()=>{if(running)return setTimeout(finish,100);store.close();process.exit(0);};finish();});};
   process.on('SIGINT',close);process.on('SIGTERM',close);
 }

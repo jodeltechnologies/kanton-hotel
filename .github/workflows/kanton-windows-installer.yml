@@ -33,8 +33,12 @@ jobs:
           & "$out/node.exe" -e "const {DatabaseSync}=require('node:sqlite');const db=new DatabaseSync(':memory:');if(!db.prepare('select 1 as ok').get().ok)process.exit(1)"
           if ($LASTEXITCODE) { throw 'SQLite runtime check failed' }
           $csc = Join-Path $env:WINDIR 'Microsoft.NET\Framework64\v4.0.30319\csc.exe'
-          & $csc /nologo /target:winexe /optimize+ /platform:x64 "/out:$out/KANTON.exe" /reference:System.Windows.Forms.dll "$out/KantonLauncher.cs"
-          if ($LASTEXITCODE) { throw 'Launcher compile failed' }
+          Push-Location $out
+          try {
+            if (!(Test-Path KantonLauncher.cs)) { throw "Launcher source missing in $pwd" }
+            & $csc /nologo /target:winexe /optimize+ /platform:x64 /out:KANTON.exe /reference:System.Windows.Forms.dll KantonLauncher.cs
+            if ($LASTEXITCODE) { throw 'Launcher compile failed' }
+          } finally { Pop-Location }
           $iscc = "${env:ProgramFiles(x86)}\Inno Setup 6\ISCC.exe"
           if (!(Test-Path $iscc)) { throw 'Inno Setup compiler not installed' }
           Push-Location $out

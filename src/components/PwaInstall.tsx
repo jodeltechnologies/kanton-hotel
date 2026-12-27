@@ -10,6 +10,7 @@ interface InstallPrompt extends Event {
 /** Register once at the app root, even on the receipt or kiosk pages. */
 export function PwaRegistration() {
   useEffect(() => {
+    if (process.env.NEXT_PUBLIC_KANTON_DESKTOP === "1") return;
     if ("serviceWorker" in navigator) {
       navigator.serviceWorker.register("/sw.js", { scope: "/", updateViaCache: "none" })
         .catch(() => { /* Browser installation may still be available through its menu. */ });
@@ -57,7 +58,7 @@ export function InstallAppButton({ dark = false }: { dark?: boolean }) {
     finally { setPrompt(null); }
   }
 
-  if (installed) return null;
+  if (installed || process.env.NEXT_PUBLIC_KANTON_DESKTOP === "1") return null;
   return <>
     <button type="button" className="btn ghost sm pwa-install-button" onClick={install}
       style={dark ? { color: "var(--on-ink)", borderColor: "var(--on-ink-dim)" } : undefined}

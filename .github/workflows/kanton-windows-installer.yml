@@ -32,11 +32,25 @@ jobs:
           & "$out/node.exe" --version
           & "$out/node.exe" -e "const {DatabaseSync}=require('node:sqlite');const db=new DatabaseSync(':memory:');if(!db.prepare('select 1 as ok').get().ok)process.exit(1)"
           if ($LASTEXITCODE) { throw 'SQLite runtime check failed' }
+          nuget install Microsoft.Web.WebView2 -Version 1.0.2903.40 -ExcludeVersion -NonInteractive -Source https://api.nuget.org/v3/index.json -OutputDirectory "$out/packages"
+          if ($LASTEXITCODE) { throw 'WebView2 SDK restore failed' }
+          $sdk = Join-Path $out 'packages/Microsoft.Web.WebView2'
+          Copy-Item "$sdk/lib/net462/Microsoft.Web.WebView2.Core.dll" "$out"
+          Copy-Item "$sdk/lib/net462/Microsoft.Web.WebView2.WinForms.dll" "$out"
+          $loader = Get-ChildItem $sdk -Filter WebView2Loader.dll -Recurse | Where-Object { $_.FullName -match 'x64' } | Select-Object -First 1
+          if (!$loader) { throw 'WebView2 native loader not found' }
+          Copy-Item $loader.FullName "$out/WebView2Loader.dll"
+          $wvLicense = Get-ChildItem $sdk -Filter '*LICENSE*' | Select-Object -First 1
+          if (!$wvLicense) { throw 'WebView2 licence not found' }
+          Copy-Item $wvLicense.FullName "$out/WEBVIEW2-LICENSE.txt"
+          Invoke-WebRequest 'https://go.microsoft.com/fwlink/p/?LinkId=2124703' -OutFile "$out/MicrosoftEdgeWebview2Setup.exe"
+          $signature = Get-AuthenticodeSignature "$out/MicrosoftEdgeWebview2Setup.exe"
+          if ($signature.Status -ne 'Valid' -or $signature.SignerCertificate.Subject -notmatch 'Microsoft') { throw 'Runtime bootstrapper signature invalid' }
           $csc = Join-Path $env:WINDIR 'Microsoft.NET\Framework64\v4.0.30319\csc.exe'
           Push-Location $out
           try {
             if (!(Test-Path KantonLauncher.cs)) { throw "Launcher source missing in $pwd" }
-            & $csc /nologo /target:winexe /optimize+ /platform:x64 /out:KANTON.exe /reference:System.Windows.Forms.dll /reference:System.Drawing.dll /reference:System.Web.Extensions.dll /win32icon:KANTON.ico KantonLauncher.cs
+            & $csc /nologo /target:winexe /optimize+ /platform:x64 /out:KANTON.exe /reference:System.Windows.Forms.dll /reference:System.Drawing.dll /reference:Microsoft.Web.WebView2.Core.dll /reference:Microsoft.Web.WebView2.WinForms.dll /win32icon:KANTON.ico KantonLauncher.cs
             if ($LASTEXITCODE) { throw 'Launcher compile failed' }
           } finally { Pop-Location }
           $iscc = "${env:ProgramFiles(x86)}\Inno Setup 6\ISCC.exe"
@@ -47,12 +61,13 @@ jobs:
         shell: pwsh
         run: |
           $ErrorActionPreference = 'Stop'
-          $setup = Resolve-Path windows-build/output/KANTON-Setup-v1.2.0.exe
+          $setup = Resolve-Path windows-build/output/KANTON-Setup-v1.3.0.exe
           $p = Start-Process $setup -ArgumentList '/VERYSILENT','/SUPPRESSMSGBOXES','/NORESTART','/TASKS=""' -Wait -PassThru
           if ($p.ExitCode -ne 0) { throw "Install failed: $($p.ExitCode)" }
           $app = Join-Path $env:LOCALAPPDATA 'Programs\KANTON Reception'
           if (!(Test-Path "$app/KANTON.exe")) { throw 'Launcher missing' }
           if (!(Test-Path "$app/KANTON.ico")) { throw 'Branded icon missing' }
+          if (!(Test-Path "$app/Microsoft.Web.WebView2.WinForms.dll") -or !(Test-Path "$app/WebView2Loader.dll")) { throw 'Desktop WebView2 components missing' }
           $isolated = Join-Path $env:TEMP 'kanton-synthetic-setup-status'
           New-Item -ItemType Directory -Path $isolated -Force | Out-Null
           $serverArgs = @(('"{0}"' -f "$app/offline/canonical-server.mjs"), ('"{0}"' -f "$isolated/kanton-production-reception.sqlite"), ('"{0}"' -f "$isolated/device-private.json"))

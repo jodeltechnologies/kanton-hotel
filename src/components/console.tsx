@@ -1,3 +1,4 @@
+import { desktopEnabled, getStore } from "../../desktop/runtime.mjs";
 import Link from "next/link";
 import { StaffHeader } from "./chrome";
 import { ROLES, can } from "@/lib/roles";
@@ -36,7 +37,12 @@ export function ConsoleShell({
             {item("/admin/passwords", "Passwords & tablet PIN", "desk")}
           </nav>
         </aside>
-        <section className="main">{children}</section>
+        <section className="main">
+          {desktopEnabled() && <div className="notice" style={{ marginBottom: 14 }}>
+            Local test database · Cloud connection not configured · {getStore().pending().length} pending sync
+          </div>}
+          {children}
+        </section>
       </div>
     </>
   );

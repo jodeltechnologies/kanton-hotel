@@ -1,0 +1,97 @@
+// Development host only. The runtime and fixture must be prepared separately.
+// Never opens the hosted site or launches a system browser.
+using System.Diagnostics;
+using System.Net;
+using System.Net.Sockets;
+using Microsoft.Web.WebView2.Core;
+using Microsoft.Web.WebView2.WinForms;
+
+internal static class Program
+{
+    [STAThread]
+    private static void Main()
+    {
+        ApplicationConfiguration.Initialize();
+        using var mutex = new Mutex(true, "Local\\KantonReceptionDesktop", out bool first);
+        if (!first) { MessageBox.Show("KANTON Reception is already open."); return; }
+        Application.Run(new ReceptionWindow());
+    }
+}
+
+internal sealed class ReceptionWindow : Form
+{
+    private readonly WebView2 view = new() { Dock = DockStyle.Fill };
+    private readonly Label loading = new() { Dock = DockStyle.Fill, TextAlign = ContentAlignment.MiddleCenter, Text = "Opening KANTON Reception…" };
+    private Process? server;
+    private bool closing;
+
+    public ReceptionWindow()
+    {
+        Text = "KANTON Hotel V.I.P. | Reception";
+        Width = 1280; Height = 820; MinimumSize = new Size(850, 600);
+        StartPosition = FormStartPosition.CenterScreen;
+        Controls.Add(view); Controls.Add(loading); loading.BringToFront();
+        Shown += async (_, _) => await StartReception();
+        FormClosed += (_, _) => { closing = true; StopServer(); };
+    }
+    private void StopServer()
+    {
+        try { if(server is { HasExited:false }) server.Kill(entireProcessTree:true); }
+        catch (InvalidOperationException) { }
+        finally { server?.Dispose(); server = null; }
+    }
+    private async Task StartReception()
+    {
+        try
+        {
+            var root = AppContext.BaseDirectory;
+            var node = Path.Combine(root, "runtime", "node.exe");
+            var app = Path.Combine(root, "app", "server.js");
+            var db = Environment.GetEnvironmentVariable("KANTON_DESKTOP_DB");
+            if (Environment.GetEnvironmentVariable("KANTON_DESKTOP_FIXTURE") != "1" || db is null || !Path.IsPathFullyQualified(db) || !File.Exists(db))
+                throw new InvalidOperationException("This development build needs a prepared synthetic test database.");
+            if (!File.Exists(node) || !File.Exists(app)) throw new FileNotFoundException("The bundled local hotel server is missing.");
+            var listener = new TcpListener(IPAddress.Loopback, 0); listener.Start();
+            var port = ((IPEndPoint)listener.LocalEndpoint).Port; listener.Stop();
+            var origin = new Uri($"http://127.0.0.1:{port}/");
+            var start = new ProcessStartInfo(node) { UseShellExecute = false, CreateNoWindow = true, WorkingDirectory = Path.GetDirectoryName(app)! };
+            start.ArgumentList.Add(app);
+            start.Environment["HOSTNAME"] = "127.0.0.1";
+            start.Environment["PORT"] = port.ToString();
+            start.Environment["NEXT_PUBLIC_KANTON_DESKTOP"] = "1";
+            start.Environment["KANTON_DESKTOP_RUNTIME"] = "1";
+            start.Environment["KANTON_DESKTOP_DB"] = db;
+            start.Environment.Remove("SUPABASE_SERVICE_ROLE_KEY");
+            start.Environment.Remove("RESEND_API_KEY");
+            server = Process.Start(start) ?? throw new InvalidOperationException("Local engine could not start.");
+            using var client = new HttpClient { Timeout = TimeSpan.FromSeconds(2) };
+            bool ready = false;
+            for (int i=0; i<40 && !closing; i++) {
+                if (server.HasExited) throw new InvalidOperationException("Local engine stopped while starting.");
+                try { using var response = await client.GetAsync(new Uri(origin, "login")); if(response.IsSuccessStatusCode){ready=true;break;} }
+                catch(HttpRequestException){} catch(TaskCanceledException){}
+                await Task.Delay(500);
+            }
+            if (closing) return;
+            if (!ready) throw new TimeoutException("The local engine did not respond.");
+            var data = Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData), "KantonReception", "WebView");
+            var environment = await CoreWebView2Environment.CreateAsync(userDataFolder:data);
+            await view.EnsureCoreWebView2Async(environment);
+            var core = view.CoreWebView2;
+            core.Settings.AreDevToolsEnabled = false;
+            core.Settings.AreDefaultContextMenusEnabled = false;
+            core.Settings.IsWebMessageEnabled = false;
+            core.Settings.AreHostObjectsAllowed = false;
+            bool IsLocal(string uri) => Uri.TryCreate(uri, UriKind.Absolute, out var target) && target.Scheme == origin.Scheme && target.Host == origin.Host && target.Port == origin.Port;
+            core.NavigationStarting += (_,e) => { if (!IsLocal(e.Uri)) e.Cancel = true; };
+            core.NewWindowRequested += (_,e) => { e.Handled = true; if (IsLocal(e.Uri)) core.Navigate(e.Uri); };
+            core.Navigate(new Uri(origin,"login").ToString());
+            loading.Visible = false;
+        }
+        catch(Exception ex)
+        {
+            StopServer();
+            loading.Text = "Unable to open KANTON Reception.\n" + ex.Message;
+        }
+    }
+}

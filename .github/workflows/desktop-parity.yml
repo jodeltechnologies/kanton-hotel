@@ -7,7 +7,7 @@ permissions:
   contents: read
 jobs:
   synthetic-tests:
-    runs-on: ubuntu-latest
+    runs-on: ubuntu-24.04
     timeout-minutes: 10
     steps:
       - uses: actions/checkout@v4
@@ -50,3 +50,12 @@ jobs:
           trap 'kill "$server" || true; cat "$RUNNER_TEMP/kanton-server.log"' EXIT
           for i in {1..40}; do curl -fsS http://127.0.0.1:3840/login >/dev/null && break; sleep 1; done
           node desktop/ui-smoke.mjs
+  windows-host:
+    runs-on: windows-2022
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-dotnet@v4
+        with:
+          dotnet-version: '8.0.x'
+      - run: dotnet build desktop/windows/KantonReception.csproj --configuration Release

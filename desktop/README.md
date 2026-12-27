@@ -24,10 +24,14 @@ The desktop process will use a durable local replica even while connected, conti
 ## Build order and release gate
 
 1. The same source branch builds as a local Next.js standalone server and as the existing Vercel deployment. A desktop shell launches the local server, not a browser tab or hosted page.
-2. Add durable SQLite database and command outbox. **Initial internal store and synthetic unit tests are included in this branch. They are not yet wired to the UI, auth, cloud gateway or printer.**
+2. Add durable SQLite database and command outbox. **The store is wired to the original reception and management server actions for synthetic local testing. Staff fixture authentication and ordered replay logic are included.**
 3. Refactor the existing server-action domain logic into reusable handlers; replace direct service-role calls with local repository and authenticated server-side sync. A service-role key must never be in the desktop installation. Reuse the source role definitions instead of introducing another permission table. Validate all business rules server-side; a row patch alone is not a business command.
 4. Add scoped local staff sign-in and transaction-safe full replica snapshot; integrate existing app pages and exact forms. Authenticate and authorise each cloud replay, validate base versions and assign unique operation IDs. Queue internet-only effects separately. Never silently overwrite concurrent hotel transactions.
 5. Test all listed actions in staging with WAN disconnected, restart the PC, reconnect, and verify the same booking references, payments and receipt counts with no duplicate records. Verify LAN tablet, online booking availability gate, owner-only test cleanup, printing and backup/recovery.
 6. Only after the feature-by-feature matrix passes, deliver the new Windows installer. Keep the existing live Vercel deployment and database unchanged while developing.
 
 No live hotel records, credentials, or production service key are included in this branch. The Vercel site remains the existing production system until supervised cutover.
+
+## Current development status
+
+The original staff screens use the SQLite query adapter and original server actions in desktop runtime mode. Synthetic transactions, login, logout, restart, role restrictions and failed replay are covered by tests. The real cloud gateway is deliberately not configured; remote staff credentials and real guest records have not been imported. Guest kiosk, account administration and media transfer currently require a connected gateway and are not usable in this test runtime. There is no production-ready installer. A successful compile does not establish full feature parity or actual synchronization.

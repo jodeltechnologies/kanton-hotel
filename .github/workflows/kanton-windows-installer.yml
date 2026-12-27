@@ -36,7 +36,7 @@ jobs:
           Push-Location $out
           try {
             if (!(Test-Path KantonLauncher.cs)) { throw "Launcher source missing in $pwd" }
-            & $csc /nologo /target:winexe /optimize+ /platform:x64 /out:KANTON.exe /reference:System.Windows.Forms.dll KantonLauncher.cs
+            & $csc /nologo /target:winexe /optimize+ /platform:x64 /out:KANTON.exe /reference:System.Windows.Forms.dll /reference:System.Drawing.dll /reference:System.Web.Extensions.dll /win32icon:KANTON.ico KantonLauncher.cs
             if ($LASTEXITCODE) { throw 'Launcher compile failed' }
           } finally { Pop-Location }
           $iscc = "${env:ProgramFiles(x86)}\Inno Setup 6\ISCC.exe"
@@ -47,11 +47,16 @@ jobs:
         shell: pwsh
         run: |
           $ErrorActionPreference = 'Stop'
-          $setup = Resolve-Path windows-build/output/KANTON-Setup.exe
+          $setup = Resolve-Path windows-build/output/KANTON-Setup-v1.1.0.exe
           $p = Start-Process $setup -ArgumentList '/VERYSILENT','/SUPPRESSMSGBOXES','/NORESTART','/TASKS=""' -Wait -PassThru
           if ($p.ExitCode -ne 0) { throw "Install failed: $($p.ExitCode)" }
           $app = Join-Path $env:LOCALAPPDATA 'Programs\KANTON Reception'
           if (!(Test-Path "$app/KANTON.exe")) { throw 'Launcher missing' }
+          if (!(Test-Path "$app/KANTON.ico")) { throw 'Branded icon missing' }
+          $isolated = Join-Path $env:TEMP 'kanton-synthetic-setup-status'
+          New-Item -ItemType Directory -Path $isolated -Force | Out-Null
+          $state = & "$app/runtime/node.exe" "$app/offline/desktop-auth.mjs" status "$isolated/kanton-production-reception.sqlite" "$isolated/device-private.json"
+          if ($state -ne 'setup' -or (Test-Path "$isolated/device-registration.json")) { throw 'Fresh setup should require only manager sign-in' }
           & "$app/runtime/node.exe" --version
           if ($LASTEXITCODE) { throw 'Installed runtime check failed' }
           $data = Join-Path $env:LOCALAPPDATA 'KantonHotelReception'

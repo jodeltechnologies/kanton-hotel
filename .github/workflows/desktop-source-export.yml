@@ -1,0 +1,19 @@
+name: Export desktop development source
+on:
+  push:
+    branches: [development/desktop-offline-parity]
+    paths: ['.github/workflows/desktop-source-export.yml']
+  workflow_dispatch:
+permissions:
+  contents: read
+jobs:
+  snapshot:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - run: git archive --format=zip --output=kanton-source.zip HEAD
+      - uses: actions/upload-artifact@v4
+        with:
+          name: kanton-desktop-source
+          path: kanton-source.zip
+          retention-days: 1

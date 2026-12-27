@@ -32,6 +32,12 @@ Deno.serve(async(req:Request)=>{
    const cmd=body.command;
    if(!cmd||!uuid.test(cmd.id??"")||cmd.actor!==user.id||!Array.isArray(cmd.changes)||typeof body.digest!=="string"||await digest(cmd)!==body.digest)return answer(400,{error:"Invalid command envelope"});
    result=await rpc("kanton_parity_apply",{p_actor:user.id,p_command:cmd,p_digest:body.digest});
+  }else if(body.kind==="cleanup"){
+   if(!uuid.test(body.id??"")||typeof body.code!=="string"||body.code.length>80||
+      typeof body.updatedAt!=="string"||!Number.isFinite(Date.parse(body.updatedAt))||
+      !Number.isInteger(body.paid)||body.paid<0||!Number.isInteger(body.paymentCount)||body.paymentCount<0||
+      typeof body.reason!=="string"||body.reason.trim().length<5||body.reason.length>240)return answer(400,{error:"Invalid test confirmation"});
+   result=await rpc("kanton_parity_archive_test",{p_actor:user.id,p_booking:body.id,p_code:body.code,p_updated_at:body.updatedAt,p_paid:body.paid,p_payment_count:body.paymentCount,p_reason:body.reason});
   }else if(body.kind==="ready"&&typeof body.ready==="boolean"){
    result=await rpc("kanton_parity_ready",{p_actor:user.id,p_ready:body.ready});
   }else return answer(400,{error:"Unknown sync request"});

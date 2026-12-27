@@ -1,5 +1,5 @@
 import { DesktopStore } from './store.mjs';
-import { localClient } from './query.mjs';
+import { localClient,withLocalLock } from './query.mjs';
 import { ReplicaSync } from './sync.mjs';
 import { StageCloud, CloudError } from './stage-cloud.mjs';
 import { protectToken,revealToken } from './token-vault.mjs';
@@ -168,4 +168,22 @@ export function revokeSession(token){
    const r=runtime();if(r.currentActor===old.staff_id){void r.clients.get(old.staff_id)?.ready(false).catch(()=>{});r.currentActor=null;}
   }
  }
+}
+
+export async function archiveTestBooking(actor,details){
+ if(!stagingEnabled()||actor.role!=='owner'||runtime().currentActor!==actor.id)return {error:'Owner sign-in to staging is required.'};
+ return withLocalLock(async()=>{
+  const s=getStore();
+  if(s.pending().length)return {error:'Synchronise all local records before removing a test booking.'};
+  if((await syncNow()).state!=='synced')return {error:'A connection to staging is required.'};
+  const row=s.get('reservations',details.id);
+  if(!row||row.code!==details.code||Date.parse(row.updated_at)!==Date.parse(details.updatedAt)||row.paid!==details.paid||s.list('payments').filter(p=>p.reservation_id===row.id).length!==details.paymentCount)return {error:'Booking details changed. Refresh before confirming.'};
+  try{
+   const result=await cloudFor(actor.id).cleanup(details);
+   if(result?.removed!==true)return {error:'The record was not removed. Refresh and review the confirmation.'};
+   const status=await syncNow();
+   if(status.state!=='synced'||s.get('reservations',row.id))return {error:'The cloud record was archived. Reconnect and refresh to update the local view.'};
+   return {removed:true};
+  }catch{return {error:'The operation could not be verified. Refresh before retrying.'};}
+ });
 }

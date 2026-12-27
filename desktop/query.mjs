@@ -111,10 +111,13 @@ export const localClient = store => ({
 });
 const lockKey=Symbol.for("kanton.desktop.query.lock");
 const lock=globalThis[lockKey] ??= {tail:Promise.resolve()};
+export async function withLocalLock(fn){
+ const previous=lock.tail;let release;lock.tail=new Promise(r=>release=r);await previous;
+ try{return await fn()}finally{release()}
+}
 export async function runLocalCommand(store,actor,action,fn){
  // Commands are serialised; reads outside the action see only committed records.
- const previous=lock.tail;let release;lock.tail=new Promise(r=>release=r);await previous;
- try{
+ return withLocalLock(async()=>{
   const generation=store.generation();
   const original=Object.fromEntries(tables.map(t=>[t,store.list(t)])), data=clone(original);
   let result,redirect;
@@ -134,5 +137,5 @@ export async function runLocalCommand(store,actor,action,fn){
   }
   if(redirect)throw redirect;
   return result;
- }finally{release()}
+ });
 }

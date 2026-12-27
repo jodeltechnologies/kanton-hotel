@@ -50,4 +50,5 @@ export class StageCloud {
  }
  pull(){return this.call({kind:'pull'})}
  ready(ready){return this.call({kind:'ready',ready})}
+ cleanup(details){return this.call({kind:'cleanup',...details})}
 }

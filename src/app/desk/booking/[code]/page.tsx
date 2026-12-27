@@ -1,3 +1,5 @@
+import { stagingEnabled } from "../../../../../desktop/runtime.mjs";
+import TestRecordCleanup from "./TestRecordCleanup";
 import Link from "next/link";
 import { notFound } from "next/navigation";
 import { ResBadge } from "@/components/bits";
@@ -205,6 +207,9 @@ export default async function BookingDetail({
           </ul>
         </details>
       )}
+
+      {stagingEnabled() && staff.role==="owner" && <TestRecordCleanup
+        id={r.id} code={r.code} updatedAt={r.updated_at} paid={r.paid} paymentCount={payments.length} />}
     </>
   );
 }

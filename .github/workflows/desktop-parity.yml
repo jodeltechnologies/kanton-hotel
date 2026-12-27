@@ -1,0 +1,28 @@
+name: Desktop parity foundation
+on:
+  push:
+    branches: [development/desktop-offline-parity]
+  workflow_dispatch:
+permissions:
+  contents: read
+jobs:
+  synthetic-tests:
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '24.24.0'
+      - run: node --test desktop/store.test.mjs
+      - run: npm ci
+      - name: Compile actual KANTON source in desktop build mode
+        run: npm run build
+        env:
+          KANTON_DESKTOP_BUILD: '1'
+          NEXT_PUBLIC_SUPABASE_URL: 'https://example.invalid'
+          NEXT_PUBLIC_SUPABASE_ANON_KEY: 'nonproduction-build-placeholder'
+          SUPABASE_SERVICE_ROLE_KEY: 'nonproduction-build-placeholder'
+          NEXT_TELEMETRY_DISABLED: '1'
+      - name: Verify standalone output
+        run: test -f .next/standalone/server.js

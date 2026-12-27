@@ -160,3 +160,26 @@ The existing online app's real guest, staff, menu and room data are not
 imported. Online booking enforcement, real cloud-to-local pull and production
 transaction integration remain release gates. No claim of production readiness
 is made.
+
+## Canonical integration release candidate
+
+The CEO approved the local reception design. The canonical adapter now reads
+and writes the production-shaped room, reservation and payment tables in an
+isolated staging project, using existing staff IDs, guarded transaction replay,
+idempotency and the existing payment ledger trigger. The HTTPS staging test
+verified both directions of transfer. The test did not access live guest records.
+The website booking gate has a fail-closed status check and a 30-second
+heartbeat lease, inactive by default. Once enabled, the reception server is the
+authority for payment confirmation and room status; online guests may make
+unpaid requests only while reception is ready. A direct cloud operational write
+is then rejected to avoid concurrent confirmations. Existing online payments
+and reporting flows require supervised acceptance before enabling this rule.
+
+The package uses a fresh dedicated production device token, not the test
+credential, and a separate local database. Production records are not imported
+until the authenticated production endpoint is available. Existing staff identity
+is retained for transactions, with a newly generated local password. This is a
+release candidate, not a completed live deployment. Tablet LAN access, automatic
+Windows startup, secure disk storage, production database backup and monitored
+cutover remain outstanding. The guard and canonical RPC were tested in staging,
+not applied to the actual hotel.

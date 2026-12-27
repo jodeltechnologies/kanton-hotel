@@ -1,0 +1,20 @@
+KANTON RECEPTION - PRODUCTION RELEASE CANDIDATE
+
+The CEO-approved reception screen is retained. The pilot database is separate.
+The production release requires an authorised new device credential, a database
+backup, an approved cutover and a fresh snapshot of real hotel records.
+
+1. Extract the complete package. Stop the old KANTON pilot window.
+2. Double-click Prepare-KANTON-Production.cmd.
+3. Share ONLY device-registration.json with your developer. Never share
+   device-private.json. Do not delete either file.
+4. Wait for production enrollment and explicit cutover confirmation.
+5. Once confirmed, double-click Start-KANTON-Reception.cmd and open
+   http://127.0.0.1:3840. A separate local password is generated on initial login.
+6. Keep the server window open. Do not run the pilot and reception simultaneously.
+7. Protect the Windows account with a password and use encrypted storage for
+   guest records and local backups. Do not share the local data folder.
+
+The production gateway, website booking guard and Windows startup service must
+be commissioned before normal use. The package does not change cloud data by
+itself and has not been installed on the reception laptop.

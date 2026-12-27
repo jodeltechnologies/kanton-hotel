@@ -198,7 +198,7 @@ export class LocalStore {
         const r={id,code,source:'walk-in',guest_name:guest,guest_phone:phone,guest_email:'',
           room_id:room.id,room_label:room.number,room_name:room.name??'',room_price:rate,
           check_in:input.checkIn,check_out:input.checkOut,nights,guests:input.guests,arrival:'afternoon',note:'',
-          id_card_type:'',id_card_number:'',food:[],food_total:0,room_total:total,total,
+          id_card_type:'',id_card_number:'',checked_in_at:null,checked_in_by:'',checked_out_at:null,confirmation_sent_at:null,food:[],food_total:0,room_total:total,total,
           advance_percent:percent,advance_due:Math.round(total*percent/100),paid:0,status:'held',
           payment_status:'unpaid',momo_ref:'',hold_until:null,created_at:now(),updated_at:now(),
           history:[{at:now(),by:actor.name,what:'Offline walk-in reservation created'}]};

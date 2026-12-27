@@ -2,6 +2,7 @@ import { redirectStaffTo } from "@/lib/auth";
 import { SiteHeader, SiteFooter } from "@/components/chrome";
 import BookingForm from "./BookingForm";
 import { getMenu, getRooms, getSettings } from "@/lib/db";
+import { websiteBookingAllowed } from "@/lib/reception-availability";
 
 export const dynamic = "force-dynamic";
 
@@ -10,7 +11,9 @@ export default async function BookPage({
 }: { searchParams: Promise<{ room?: string }> }) {
   const { room } = await searchParams;
   await redirectStaffTo(room ? `/desk/new?room=${encodeURIComponent(room)}` : "/desk/new", "reservations");
-  const [rooms, menu, s] = await Promise.all([getRooms(true), getMenu(true), getSettings()]);
+  const s = await getSettings();
+  if (!(await websiteBookingAllowed())) return <><SiteHeader /><main className="wrap section"><div className="notice bad"><h2>Online reservations temporarily unavailable</h2><p>Please call reception to make a booking.</p><a className="btn" href={`tel:${s.phone.replace(/[^+0-9]/g, "")}`}>{s.phone}</a></div></main><SiteFooter /></>;
+  const [rooms, menu] = await Promise.all([getRooms(true), getMenu(true)]);
   return (
     <>
       <SiteHeader />

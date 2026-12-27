@@ -10,6 +10,7 @@ import { bookingEmail, sendMail, siteUrl } from "@/lib/email";
 import { paymentAmounts, paymentMode } from "@/lib/payment";
 import { newTabletSession, validTabletSession, verifyTabletPin, TABLET_COOKIE, TABLET_MAX_AGE } from "@/lib/tablet-auth";
 import { requireStaff } from "@/lib/auth";
+import { websiteBookingAllowed } from "@/lib/reception-availability";
 import type { FoodLine, Reservation } from "@/lib/types";
 
 export type FormState = { error?: string };
@@ -22,6 +23,7 @@ export type FormState = { error?: string };
 export async function createBooking(_prev: FormState, fd: FormData): Promise<FormState> {
   const raw = String(fd.get("source") ?? "online");
   const source = raw === "walk-in" || raw === "kiosk" ? raw : "online";
+  if (source !== "walk-in" && !(await websiteBookingAllowed())) return { error: "Online reservations are temporarily unavailable. Please call the hotel to book." };
   const staff = source === "walk-in" ? await requireStaff("reservations") : null;
   const mode = paymentMode(fd.get("paymentMode"));
   const name = String(fd.get("name") ?? "").trim();
@@ -102,6 +104,7 @@ export async function createBooking(_prev: FormState, fd: FormData): Promise<For
       ...(staff && room_price !== room.price ? [{ at: new Date().toISOString(), what: `Client rate: ${room.price} → ${room_price} FCFA/night`, by: staff.full_name }] : []),
     ],
   }).select("*").single();
+  if (error?.message?.includes("reception-offline-call-hotel")) return { error: "Online reservations are temporarily unavailable. Please call the hotel to book." };
   if (error || !created) return { error: "The booking could not be saved: " + (error?.message ?? "") };
 
   // Email confirmation for anyone who left an address.

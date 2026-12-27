@@ -1,0 +1,67 @@
+name: KANTON Windows installer
+on:
+  push:
+    branches: [build/windows-reception-installer]
+    paths: ['.github/workflows/kanton-windows-installer.yml']
+  workflow_dispatch:
+permissions:
+  contents: read
+jobs:
+  package:
+    runs-on: windows-2022
+    timeout-minutes: 12
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '24.24.0'
+          architecture: x64
+      - name: Prepare offline installer
+        shell: pwsh
+        run: |
+          $ErrorActionPreference = 'Stop'
+          $out = Join-Path $pwd 'windows-build'
+          New-Item -ItemType Directory -Path $out | Out-Null
+          [IO.File]::WriteAllBytes("$out/input.zip", [Convert]::FromBase64String((Get-Content installer/build-input.b64 -Raw).Trim()))
+          Expand-Archive "$out/input.zip" "$out"
+          $node = (Get-Command node.exe).Source
+          Copy-Item $node "$out/node.exe"
+          $license = Join-Path (Split-Path $node) 'LICENSE'
+          if (!(Test-Path $license)) { throw 'Node runtime license missing' }
+          Copy-Item $license "$out/NODE-LICENSE"
+          & "$out/node.exe" --version
+          & "$out/node.exe" -e "const {DatabaseSync}=require('node:sqlite');const db=new DatabaseSync(':memory:');if(!db.prepare('select 1 as ok').get().ok)process.exit(1)"
+          if ($LASTEXITCODE) { throw 'SQLite runtime check failed' }
+          $csc = Join-Path $env:WINDIR 'Microsoft.NET\Framework64\v4.0.30319\csc.exe'
+          & $csc /nologo /target:winexe /optimize+ /platform:x64 "/out:$out/KANTON.exe" /reference:System.Windows.Forms.dll "$out/KantonLauncher.cs"
+          if ($LASTEXITCODE) { throw 'Launcher compile failed' }
+          $iscc = "${env:ProgramFiles(x86)}\Inno Setup 6\ISCC.exe"
+          if (!(Test-Path $iscc)) { throw 'Inno Setup compiler not installed' }
+          Push-Location $out
+          try { & $iscc KANTON.iss; if ($LASTEXITCODE) { throw 'Installer compile failed' } } finally { Pop-Location }
+      - name: Test installer without hotel data
+        shell: pwsh
+        run: |
+          $ErrorActionPreference = 'Stop'
+          $setup = Resolve-Path windows-build/output/KANTON-Setup.exe
+          $p = Start-Process $setup -ArgumentList '/VERYSILENT','/SUPPRESSMSGBOXES','/NORESTART','/TASKS=""' -Wait -PassThru
+          if ($p.ExitCode -ne 0) { throw "Install failed: $($p.ExitCode)" }
+          $app = Join-Path $env:LOCALAPPDATA 'Programs\KANTON Reception'
+          if (!(Test-Path "$app/KANTON.exe")) { throw 'Launcher missing' }
+          & "$app/runtime/node.exe" --version
+          if ($LASTEXITCODE) { throw 'Installed runtime check failed' }
+          $data = Join-Path $env:LOCALAPPDATA 'KantonHotelReception'
+          New-Item -ItemType Directory -Path $data -Force | Out-Null
+          Set-Content "$data/ci-preservation-test.txt" 'synthetic test only'
+          $uninstall = Get-ChildItem $app -Filter 'unins*.exe' | Select-Object -First 1
+          if (!$uninstall) { throw 'Uninstaller missing' }
+          $p = Start-Process $uninstall.FullName -ArgumentList '/VERYSILENT','/SUPPRESSMSGBOXES','/NORESTART' -Wait -PassThru
+          if ($p.ExitCode -ne 0) { throw "Uninstall failed: $($p.ExitCode)" }
+          if (!(Test-Path "$data/ci-preservation-test.txt")) { throw 'User data preservation check failed' }
+          Get-FileHash $setup -Algorithm SHA256 | Format-List | Out-File windows-build/output/KANTON-Setup.sha256.txt -Encoding ascii
+      - uses: actions/upload-artifact@v4
+        with:
+          name: KANTON-Windows-Setup
+          path: windows-build/output/KANTON-Setup*
+          if-no-files-found: error
+          retention-days: 30

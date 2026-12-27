@@ -47,7 +47,7 @@ jobs:
         shell: pwsh
         run: |
           $ErrorActionPreference = 'Stop'
-          $setup = Resolve-Path windows-build/output/KANTON-Setup-v1.1.0.exe
+          $setup = Resolve-Path windows-build/output/KANTON-Setup-v1.2.0.exe
           $p = Start-Process $setup -ArgumentList '/VERYSILENT','/SUPPRESSMSGBOXES','/NORESTART','/TASKS=""' -Wait -PassThru
           if ($p.ExitCode -ne 0) { throw "Install failed: $($p.ExitCode)" }
           $app = Join-Path $env:LOCALAPPDATA 'Programs\KANTON Reception'
@@ -55,8 +55,20 @@ jobs:
           if (!(Test-Path "$app/KANTON.ico")) { throw 'Branded icon missing' }
           $isolated = Join-Path $env:TEMP 'kanton-synthetic-setup-status'
           New-Item -ItemType Directory -Path $isolated -Force | Out-Null
-          $state = & "$app/runtime/node.exe" "$app/offline/desktop-auth.mjs" status "$isolated/kanton-production-reception.sqlite" "$isolated/device-private.json"
-          if ($state -ne 'setup' -or (Test-Path "$isolated/device-registration.json")) { throw 'Fresh setup should require only manager sign-in' }
+          $serverArgs = @(('"{0}"' -f "$app/offline/canonical-server.mjs"), ('"{0}"' -f "$isolated/kanton-production-reception.sqlite"), ('"{0}"' -f "$isolated/device-private.json"))
+          $server = Start-Process "$app/runtime/node.exe" -ArgumentList $serverArgs -WindowStyle Hidden -PassThru
+          try {
+            $health = $null
+            for ($i=0; $i -lt 40; $i++) {
+              try { $health = Invoke-RestMethod 'http://127.0.0.1:3840/health' -TimeoutSec 2; break } catch { Start-Sleep -Milliseconds 500 }
+            }
+            if (!$health.desktopDirectLogin -or $health.desktopLoginVerified -or (Test-Path "$isolated/device-registration.json")) { throw 'Fresh installation must open normal sign-in without registration' }
+            $desk = Invoke-WebRequest 'http://127.0.0.1:3840/desk' -SkipHttpErrorCheck
+            if ($desk.StatusCode -ne 401) { throw 'Unauthenticated desk must be blocked' }
+          } finally {
+            Set-Content "$isolated/stop-request" 'test'
+            if (!$server.WaitForExit(15000)) { $server.Kill(); throw 'Local server did not stop cleanly' }
+          }
           & "$app/runtime/node.exe" --version
           if ($LASTEXITCODE) { throw 'Installed runtime check failed' }
           $data = Join-Path $env:LOCALAPPDATA 'KantonHotelReception'

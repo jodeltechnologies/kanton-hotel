@@ -35,3 +35,46 @@ No live hotel records, credentials, or production service key are included in th
 ## Current development status
 
 The original staff screens use the SQLite query adapter and original server actions in desktop runtime mode. Synthetic transactions, login, logout, restart, role restrictions and failed replay are covered by tests. The real cloud gateway is deliberately not configured; remote staff credentials and real guest records have not been imported. Guest kiosk, account administration and media transfer currently require a connected gateway and are not usable in this test runtime. There is no production-ready installer. A successful compile does not establish full feature parity or actual synchronization.
+
+## Staging connectivity, 27 December 2026
+
+The development branch contains the original staff UI and local SQLite server,
+the isolated stage-only cloud transport, an authenticated Edge gateway, and
+transactional Postgres validation of local commands. The hard-coded staging
+URL and publishable key are not production credentials. No registration token
+or service-role key is needed by the desktop application.
+
+Verified in the real isolated Supabase staging project:
+- Existing Supabase Auth sign-in with a disposable synthetic staff account;
+  unauthenticated snapshot requests returned HTTP 401.
+- Full snapshot download without the kiosk PIN.
+- Local room creation, a reservation and a payment while the network was
+  deliberately unavailable; all three commands persisted after closing and
+  reopening SQLite.
+- Actual cloud replay after reconnect, including a deliberately lost response
+  after a successful request. Exactly one booking and payment were present.
+- Explicit authenticated heartbeat; stale heartbeat and direct public booking
+  writes were refused in a rolled-back gate test. The real staging gate remains
+  disabled outside the test; production has not been changed.
+- Atomic room change and check-in/check-out, stale-row refusal, and idempotent
+  replay verified in transactional Postgres tests.
+- Owner-only test archive validates exact code, last update, paid value,
+  payment count and reason. A manager and wrong code were refused in rolled-
+  back tests. The disposable network-test record and payment were archived
+  and removed from the working tables, and the disposable account was deleted.
+- Windows host and original interface build checks are automated. This is
+  still a development branch, not a release approved for live guests.
+
+Windows stage mode uses a separate LocalAppData database and a separate
+WebView profile. Cached password verification expires after seven days.
+The refresh token is protected using Windows CurrentUser DPAPI (plaintext
+tokens are not written to disk). A real Windows restart/reconnect exercise
+is still required; the real network test reopened SQLite on Linux, not Windows.
+
+Before production: resolve dependency advisories and test every management,
+staff account/password, kiosk/LAN, print, media and online message workflow;
+verify the Windows token vault and backup/restore on the reception computer;
+establish one offline-writer reception host with a safe cutover and review
+the full gateway including production database permissions. Activate the public
+booking gate only during that supervised cutover. Use the owner account and
+explicit test record confirmation for any production cleanup after approval.

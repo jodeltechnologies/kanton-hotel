@@ -16,6 +16,7 @@ jobs:
           node-version: '24.24.0'
       - run: node --test desktop/*.test.mjs
       - run: npm ci
+      - run: npm audit --audit-level=moderate
       - name: Compile actual KANTON source in desktop build mode
         run: npm run build
         env:

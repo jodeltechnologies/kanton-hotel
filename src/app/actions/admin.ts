@@ -1,4 +1,5 @@
 "use server";
+import { runDesktopAction, desktopEnabled } from "@/lib/desktop-action";
 
 import { revalidatePath } from "next/cache";
 import { redirect } from "next/navigation";
@@ -25,7 +26,7 @@ export async function signIn(_prev: FormState, fd: FormData): Promise<FormState>
     await sb.auth.signOut();
     return { error: "This account is switched off. Ask the owner." };
   }
-  await supabaseAdmin().from("staff").update({ last_login: new Date().toISOString() }).eq("id", data.user.id);
+  if (!desktopEnabled()) await supabaseAdmin().from("staff").update({ last_login: new Date().toISOString() }).eq("id", data.user.id);
   // Only internal staff destinations are valid after staff authentication.
   redirect(/^\/(desk|admin)(\/|\?|$)/.test(next) && !next.includes("\\") ? next : "/desk");
 }
@@ -39,6 +40,7 @@ export async function signOut() {
 /* ---------------- first-run setup ---------------- */
 /** Creates the very first owner account. Refuses once staff exist. */
 export async function bootstrapOwner(_prev: FormState, fd: FormData): Promise<FormState> {
+  if (desktopEnabled()) return { error: "Account administration requires the connected hotel service. It is not enabled in this test build." };
   const sb = supabaseAdmin();
   const { count } = await sb.from("staff").select("id", { count: "exact", head: true });
   if ((count ?? 0) > 0) return { error: "The hotel already has staff accounts. Sign in instead." };
@@ -58,7 +60,7 @@ export async function bootstrapOwner(_prev: FormState, fd: FormData): Promise<Fo
 }
 
 /* ---------------- settings ---------------- */
-export async function saveSettings(fd: FormData) {
+async function saveSettingsImpl(fd: FormData) {
   await requireStaff("*");
   const num = (k: string, d: number) => Number(fd.get(k) ?? d) || d;
   await supabaseAdmin().from("settings").update({
@@ -89,6 +91,7 @@ export async function saveSettings(fd: FormData) {
 
 /* ---------------- staff accounts ---------------- */
 export async function createStaff(_prev: FormState, fd: FormData): Promise<FormState> {
+  if (desktopEnabled()) return { error: "Account administration requires the connected hotel service. It is not enabled in this test build." };
   await requireStaff("*");
   const email = String(fd.get("email") ?? "").trim();
   const password = String(fd.get("password") ?? "");
@@ -113,6 +116,7 @@ export async function createStaff(_prev: FormState, fd: FormData): Promise<FormS
 }
 
 export async function updateStaff(fd: FormData) {
+  if (desktopEnabled()) throw new Error("This operation requires the connected hotel service. It is not enabled in this test build.");
   await requireStaff("*");
   const id = String(fd.get("id") ?? "");
   await supabaseAdmin().from("staff").update({
@@ -124,6 +128,7 @@ export async function updateStaff(fd: FormData) {
 }
 
 export async function toggleStaff(fd: FormData) {
+  if (desktopEnabled()) throw new Error("This operation requires the connected hotel service. It is not enabled in this test build.");
   await requireStaff("*");
   const id = String(fd.get("id") ?? "");
   const active = String(fd.get("active") ?? "true") === "true";
@@ -132,6 +137,7 @@ export async function toggleStaff(fd: FormData) {
 }
 
 export async function deleteStaff(fd: FormData) {
+  if (desktopEnabled()) throw new Error("This operation requires the connected hotel service. It is not enabled in this test build.");
   const me = await requireStaff("*");
   const id = String(fd.get("id") ?? "");
   if (id === me.id) return;
@@ -142,6 +148,7 @@ export async function deleteStaff(fd: FormData) {
 }
 
 export async function resetPassword(_prev: FormState, fd: FormData): Promise<FormState> {
+  if (desktopEnabled()) return { error: "Account administration requires the connected hotel service. It is not enabled in this test build." };
   await requireStaff("*");
   const id = String(fd.get("id") ?? "");
   const password = String(fd.get("password") ?? "");
@@ -158,6 +165,7 @@ export async function resetPassword(_prev: FormState, fd: FormData): Promise<For
 
 /** Owner-only rotation of the reception tablet PIN. Never send the stored PIN to the browser. */
 export async function resetTabletPin(_prev: FormState, fd: FormData): Promise<FormState> {
+  if (desktopEnabled()) return { error: "Account administration requires the connected hotel service. It is not enabled in this test build." };
   await requireStaff("*");
   const pin = String(fd.get("pin") ?? "").trim();
   const again = String(fd.get("pin2") ?? "").trim();
@@ -174,7 +182,7 @@ export async function resetTabletPin(_prev: FormState, fd: FormData): Promise<Fo
 }
 
 /* ---------------- my profile ---------------- */
-export async function saveProfile(fd: FormData) {
+async function saveProfileImpl(fd: FormData) {
   const me = await requireStaff();
   await supabaseAdmin().from("staff").update({
     full_name: String(fd.get("full_name") ?? me.full_name),
@@ -184,6 +192,7 @@ export async function saveProfile(fd: FormData) {
 }
 
 export async function changeMyPassword(_prev: FormState, fd: FormData): Promise<FormState> {
+  if (desktopEnabled()) return { error: "Account administration requires the connected hotel service. It is not enabled in this test build." };
   const me = await currentStaff();
   if (!me) return { error: "Sign in first." };
   const password = String(fd.get("password") ?? "");
@@ -195,7 +204,7 @@ export async function changeMyPassword(_prev: FormState, fd: FormData): Promise<
 }
 
 /* ---------------- rooms ---------------- */
-export async function saveRoom(fd: FormData) {
+async function saveRoomImpl(fd: FormData) {
   await requireStaff("rooms");
   const id = String(fd.get("id") ?? "");
   const row = {
@@ -228,6 +237,7 @@ const MAX_VIDEO = 60 * 1024 * 1024;  // 60 MB
 
 /** Uploads photographs or a walk-through video for one room. */
 export async function uploadRoomMedia(fd: FormData): Promise<void> {
+  if (desktopEnabled()) throw new Error("This operation requires the connected hotel service. It is not enabled in this test build.");
   await requireStaff("rooms");
   const roomId = String(fd.get("id") ?? "");
   const files = fd.getAll("files").filter((f): f is File => f instanceof File && f.size > 0);
@@ -259,6 +269,7 @@ export async function uploadRoomMedia(fd: FormData): Promise<void> {
 
 /** Removes one photo or video from a room, and from storage if we own it. */
 export async function deleteRoomMedia(fd: FormData): Promise<void> {
+  if (desktopEnabled()) throw new Error("This operation requires the connected hotel service. It is not enabled in this test build.");
   await requireStaff("rooms");
   const roomId = String(fd.get("id") ?? "");
   const url = String(fd.get("url") ?? "");
@@ -278,7 +289,7 @@ export async function deleteRoomMedia(fd: FormData): Promise<void> {
   revalidatePath("/admin/rooms"); revalidatePath("/rooms");
 }
 
-export async function deleteRoom(fd: FormData) {
+async function deleteRoomImpl(fd: FormData) {
   await requireStaff("rooms");
   const id = String(fd.get("id") ?? "");
   const sb = supabaseAdmin();
@@ -290,7 +301,7 @@ export async function deleteRoom(fd: FormData) {
 }
 
 /* ---------------- menu ---------------- */
-export async function saveFood(fd: FormData) {
+async function saveFoodImpl(fd: FormData) {
   await requireStaff("menu");
   const id = String(fd.get("id") ?? "");
   const row = {
@@ -307,14 +318,14 @@ export async function saveFood(fd: FormData) {
   revalidatePath("/admin/menu"); revalidatePath("/dining");
 }
 
-export async function deleteFood(fd: FormData) {
+async function deleteFoodImpl(fd: FormData) {
   await requireStaff("menu");
   await supabaseAdmin().from("menu_items").delete().eq("id", String(fd.get("id") ?? ""));
   revalidatePath("/admin/menu"); revalidatePath("/dining");
 }
 
 /* ---------------- no-show list ---------------- */
-export async function updateBlacklist(fd: FormData) {
+async function updateBlacklistImpl(fd: FormData) {
   await requireStaff("blacklist");
   const id = String(fd.get("id") ?? "");
   const what = String(fd.get("what") ?? "");
@@ -326,3 +337,17 @@ export async function updateBlacklist(fd: FormData) {
   }
   revalidatePath("/admin/blacklist");
 }
+
+export async function saveSettings(fd: FormData) { return runDesktopAction("saveSettings", () => saveSettingsImpl(fd)); }
+
+export async function saveProfile(fd: FormData) { return runDesktopAction("saveProfile", () => saveProfileImpl(fd)); }
+
+export async function saveRoom(fd: FormData) { return runDesktopAction("saveRoom", () => saveRoomImpl(fd)); }
+
+export async function deleteRoom(fd: FormData) { return runDesktopAction("deleteRoom", () => deleteRoomImpl(fd)); }
+
+export async function saveFood(fd: FormData) { return runDesktopAction("saveFood", () => saveFoodImpl(fd)); }
+
+export async function deleteFood(fd: FormData) { return runDesktopAction("deleteFood", () => deleteFoodImpl(fd)); }
+
+export async function updateBlacklist(fd: FormData) { return runDesktopAction("updateBlacklist", () => updateBlacklistImpl(fd)); }

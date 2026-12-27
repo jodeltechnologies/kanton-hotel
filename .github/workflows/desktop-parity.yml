@@ -14,7 +14,7 @@ jobs:
       - uses: actions/setup-node@v4
         with:
           node-version: '24.24.0'
-      - run: node --test desktop/store.test.mjs
+      - run: node --test desktop/*.test.mjs
       - run: npm ci
       - name: Compile actual KANTON source in desktop build mode
         run: npm run build
@@ -26,3 +26,27 @@ jobs:
           NEXT_TELEMETRY_DISABLED: '1'
       - name: Verify standalone output
         run: test -f .next/standalone/server.js
+
+      - name: Install browser for original interface smoke test
+        run: |
+          npm install --no-save --package-lock=false playwright@1.51.1
+          npx playwright install chromium
+      - name: Verify original login, booking, payment and reports on local-only fixture
+        env:
+          NEXT_PUBLIC_KANTON_DESKTOP: '1'
+          KANTON_DESKTOP_RUNTIME: '1'
+          KANTON_DESKTOP_FIXTURE: '1'
+          HOSTNAME: '127.0.0.1'
+          PORT: '3840'
+        run: |
+          export KANTON_DESKTOP_DB="$RUNNER_TEMP/kanton-test.sqlite"
+          export KANTON_FIXTURE_PASSWORD="$(node -e 'console.log(require("crypto").randomBytes(18).toString("hex"))')"
+          node desktop/fixture.mjs
+          cp -r public .next/standalone/public
+          mkdir -p .next/standalone/.next
+          cp -r .next/static .next/standalone/.next/static
+          node .next/standalone/server.js > "$RUNNER_TEMP/kanton-server.log" 2>&1 &
+          server=$!
+          trap 'kill "$server" || true; cat "$RUNNER_TEMP/kanton-server.log"' EXIT
+          for i in {1..40}; do curl -fsS http://127.0.0.1:3840/login >/dev/null && break; sleep 1; done
+          node desktop/ui-smoke.mjs

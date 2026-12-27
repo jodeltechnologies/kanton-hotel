@@ -1,4 +1,5 @@
 "use server";
+import { runDesktopAction, desktopEnabled } from "@/lib/desktop-action";
 
 import { redirect } from "next/navigation";
 import { revalidatePath } from "next/cache";
@@ -19,7 +20,7 @@ export type FormState = { error?: string };
  * Prices, nights and the advance are recomputed here from the database —
  * only authenticated desk staff may override the room rate.
  */
-export async function createBooking(_prev: FormState, fd: FormData): Promise<FormState> {
+async function createBookingImpl(_prev: FormState, fd: FormData): Promise<FormState> {
   const raw = String(fd.get("source") ?? "online");
   const source = raw === "walk-in" || raw === "kiosk" ? raw : "online";
   const staff = source === "walk-in" ? await requireStaff("reservations") : null;
@@ -124,6 +125,7 @@ export async function createBooking(_prev: FormState, fd: FormData): Promise<For
 
 /** The guest tells reception they have paid, with their transaction ID. */
 export async function reportPayment(fd: FormData) {
+  if (desktopEnabled()) redirect("/desk");
   const code = String(fd.get("code") ?? "");
   const ref = String(fd.get("momoRef") ?? "").trim();
   const r = await getReservationByCode(code);
@@ -144,6 +146,7 @@ export async function reportPayment(fd: FormData) {
 
 /** Guest cancels their own booking from the lookup page. */
 export async function guestCancel(fd: FormData) {
+  if (desktopEnabled()) redirect("/desk");
   const code = String(fd.get("code") ?? "");
   const r = await getReservationByCode(code);
   if (!r || !["held", "confirmed"].includes(r.status)) return;
@@ -156,6 +159,7 @@ export async function guestCancel(fd: FormData) {
 
 /** Unlocks the reception tablet for 30 days on this device. */
 export async function unlockKiosk(_prev: FormState, fd: FormData): Promise<FormState> {
+  if (desktopEnabled()) return { error: "Tablet access requires the connected hotel service." };
   const pin = String(fd.get("pin") ?? "").trim();
   const s = await getSettings();
   if (!verifyTabletPin(pin, s.kiosk_pin)) return { error: "Wrong PIN. Ask the receptionist." };
@@ -171,4 +175,9 @@ export async function lockKiosk() {
   const store = await cookies();
   store.delete(TABLET_COOKIE);
   redirect("/kiosk?tablet=1");
+}
+
+export async function createBooking(prev: FormState, fd: FormData): Promise<FormState> {
+  if (desktopEnabled() && fd.get("source") !== "walk-in") return { error: "Use the reception booking screen." };
+  return runDesktopAction("createBooking", () => createBookingImpl(prev, fd));
 }

@@ -1,4 +1,5 @@
 "use server";
+import { runDesktopAction, desktopEnabled } from "@/lib/desktop-action";
 
 import { revalidatePath } from "next/cache";
 import { redirect } from "next/navigation";
@@ -16,7 +17,7 @@ const touch = (code: string) => {
 };
 
 /** Record money received and mint a receipt number. */
-export async function takePayment(fd: FormData) {
+async function takePaymentImpl(fd: FormData) {
   const staff = await requireStaff("payments");
   const code = String(fd.get("code") ?? "");
   const amount = Math.round(Number(fd.get("amount") ?? 0));
@@ -56,7 +57,7 @@ export async function takePayment(fd: FormData) {
  * register both want it, and it is the last moment we have the card
  * in our hands.
  */
-export async function checkIn(fd: FormData) {
+async function checkInImpl(fd: FormData) {
   const staff = await requireStaff("checkin");
   const code = String(fd.get("code") ?? "");
   const id_card_type = String(fd.get("idType") ?? "").trim();
@@ -79,7 +80,7 @@ export async function checkIn(fd: FormData) {
   touch(code); revalidatePath("/desk/rooms");
 }
 
-export async function checkOut(fd: FormData) {
+async function checkOutImpl(fd: FormData) {
   const staff = await requireStaff("checkin");
   const code = String(fd.get("code") ?? "");
   const r = await getReservationByCode(code);
@@ -94,7 +95,7 @@ export async function checkOut(fd: FormData) {
 }
 
 /** Edit the assigned room and agreed nightly rate for an active booking. */
-export async function moveRoom(fd: FormData) {
+async function moveRoomImpl(fd: FormData) {
   const staff = await requireStaff("reservations");
   const code = String(fd.get("code") ?? "").trim().toUpperCase();
   const roomId = String(fd.get("roomId") ?? "");
@@ -162,7 +163,7 @@ export async function moveRoom(fd: FormData) {
 }
 
 /** No-show: room back on sale, advance kept, strike on the phone number. */
-export async function markNoShow(fd: FormData) {
+async function markNoShowImpl(fd: FormData) {
   const staff = await requireStaff("noshow");
   const code = String(fd.get("code") ?? "");
   const r = await getReservationByCode(code);
@@ -184,7 +185,7 @@ export async function markNoShow(fd: FormData) {
   touch(code); revalidatePath("/admin/blacklist");
 }
 
-export async function cancelBooking(fd: FormData) {
+async function cancelBookingImpl(fd: FormData) {
   const staff = await requireStaff("cancel");
   const code = String(fd.get("code") ?? "");
   const r = await getReservationByCode(code);
@@ -195,10 +196,24 @@ export async function cancelBooking(fd: FormData) {
   touch(code);
 }
 
-export async function setRoomStatus(fd: FormData) {
+async function setRoomStatusImpl(fd: FormData) {
   await requireStaff("rooms");
   const id = String(fd.get("roomId") ?? "");
   const status = String(fd.get("status") ?? "available");
   await supabaseAdmin().from("rooms").update({ status }).eq("id", id);
   revalidatePath("/desk/rooms"); revalidatePath("/rooms");
 }
+
+export async function takePayment(fd: FormData) { return runDesktopAction("takePayment", () => takePaymentImpl(fd)); }
+
+export async function checkIn(fd: FormData) { return runDesktopAction("checkIn", () => checkInImpl(fd)); }
+
+export async function checkOut(fd: FormData) { return runDesktopAction("checkOut", () => checkOutImpl(fd)); }
+
+export async function moveRoom(fd: FormData) { return runDesktopAction("moveRoom", () => moveRoomImpl(fd)); }
+
+export async function markNoShow(fd: FormData) { return runDesktopAction("markNoShow", () => markNoShowImpl(fd)); }
+
+export async function cancelBooking(fd: FormData) { return runDesktopAction("cancelBooking", () => cancelBookingImpl(fd)); }
+
+export async function setRoomStatus(fd: FormData) { return runDesktopAction("setRoomStatus", () => setRoomStatusImpl(fd)); }

@@ -1,0 +1,32 @@
+import { chromium } from 'playwright';
+import assert from 'node:assert/strict';
+const browser=await chromium.launch({headless:true});
+try {
+ const page=await browser.newPage();
+ const errors=[]; page.on('pageerror',e=>errors.push(e.message));
+ const base='http://127.0.0.1:3840';
+ await page.goto(base+'/desk');
+ await page.waitForURL('**/login');
+ await page.locator('input[name=email]').fill('synthetic-owner@example.invalid');
+ await page.locator('input[name=password]').fill(process.env.KANTON_FIXTURE_PASSWORD);
+ await page.getByRole('button',{name:'Sign in',exact:true}).click();
+ await page.waitForURL('**/desk');
+ await page.goto(base+'/desk/new');
+ await page.locator('select[name=roomId]').selectOption({index:1});
+ await page.locator('input[name=name]').fill('Synthetic UI guest');
+ await page.locator('input[name=phone]').fill('600000000');
+ await page.locator('button.btn.block').click();
+ await page.waitForURL('**/desk/booking/**',{timeout:20000});
+ assert.match(await page.locator('body').innerText(),/Synthetic UI guest/);
+ const bookingUrl=page.url();
+ await page.locator('input[name=amount]').fill('20000');
+ await page.locator('input[name=amount]').locator('xpath=ancestor::form').getByRole('button').click();
+ await page.waitForURL('**/receipt/**',{timeout:20000});
+ assert.match(await page.locator('body').innerText(),/PAYMENT RECEIPT/);
+ await page.goto(base+'/desk/reports');
+ assert.match(await page.locator('body').innerText(),/Synthetic UI guest/);
+ await page.goto(bookingUrl);
+ assert.match(await page.locator('body').innerText(),/Synthetic UI guest/);
+ assert.deepEqual(errors,[]);
+ console.log('Original login, desk booking, payment receipt and reports verified with synthetic local data.');
+}finally{await browser.close()}

@@ -7,6 +7,7 @@ import { dialString, fcfa, prettyDate } from "./util";
  * carries on quietly — email is a courtesy, never a blocker.
  */
 export async function sendMail(opts: { to: string; subject: string; html: string; replyTo?: string }) {
+  if (process.env.NEXT_PUBLIC_KANTON_DESKTOP === "1") return false;
   const key = process.env.RESEND_API_KEY;
   if (!key || !opts.to) return false;
   const from = process.env.MAIL_FROM || "Kanton Hotel <onboarding@resend.dev>";

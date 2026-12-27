@@ -2,6 +2,7 @@ import { notFound } from "next/navigation";
 import ThermalReceipt from "@/components/ThermalReceipt";
 import EditBookingForm from "@/app/desk/booking/[code]/EditBookingForm";
 import { can } from "@/lib/roles";
+import { desktopEnabled } from "../../../../desktop/runtime.mjs";
 import { currentStaff } from "@/lib/auth";
 import { availableRooms, getReservationByCode, getRooms, getSettings } from "@/lib/db";
 import { supabaseAdmin } from "@/lib/supabase/admin";
@@ -20,6 +21,7 @@ export default async function ReceiptPage({ params, searchParams }: {
   const res = await getReservationByCode(code);
   if (!res) notFound();
   const staff = await currentStaff();
+  if (!staff && desktopEnabled()) notFound();
   if (!staff && normPhone(p ?? "") !== normPhone(res.guest_phone)) notFound();
 
   const [s, { data, error }] = await Promise.all([

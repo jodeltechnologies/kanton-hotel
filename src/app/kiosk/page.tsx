@@ -1,3 +1,4 @@
+import { publicBookingAvailable } from "@/lib/booking-gate";
 import { validTabletSession, TABLET_COOKIE } from "@/lib/tablet-auth";
 import { redirectStaffTo } from "@/lib/auth";
 import { cookies } from "next/headers";
@@ -30,6 +31,10 @@ export default async function KioskPage({ searchParams }: {
     </main>;
   }
 
+  if(!await publicBookingAvailable())return <main className="kiosk"><div className="panel pad">
+    <h2>Online bookings temporarily unavailable</h2><p>Please call the hotel or speak to reception to reserve a room.</p>
+    <a className="btn" href={"tel:"+settings.phone.replace(/[^+0-9]/g,"")}>Call {settings.phone}</a>
+  </div></main>;
   const today = todayISO();
   const validDate = (value?: string) => !!value && /^\d{4}-\d{2}-\d{2}$/.test(value) && Number.isFinite(Date.parse(value));
   const checkIn = validDate(query.checkIn) && query.checkIn! >= today ? query.checkIn! : today;

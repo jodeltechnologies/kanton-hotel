@@ -9,7 +9,7 @@ export async function middleware(request: NextRequest) {
   if (process.env.NEXT_PUBLIC_KANTON_DESKTOP === "1") {
     const path = request.nextUrl.pathname;
     // Local desktop trial is staff-only. Server pages/actions verify the session.
-    if (path === "/login" || /^\/(desk|admin|receipt)(\/|$)/.test(path)) return NextResponse.next({ request });
+    if (path === "/login" || path === "/desktop-status" || /^\/(desk|admin|receipt)(\/|$)/.test(path)) return NextResponse.next({ request });
     return NextResponse.redirect(new URL("/login", request.url));
   }
   let response = NextResponse.next({ request });

@@ -1,5 +1,6 @@
-import { desktopEnabled, getStore } from "../../desktop/runtime.mjs";
+import { desktopEnabled } from "../../desktop/runtime.mjs";
 import Link from "next/link";
+import DesktopStatus from "./DesktopStatus";
 import { StaffHeader } from "./chrome";
 import { ROLES, can } from "@/lib/roles";
 import type { Staff } from "@/lib/types";
@@ -38,9 +39,7 @@ export function ConsoleShell({
           </nav>
         </aside>
         <section className="main">
-          {desktopEnabled() && <div className="notice" style={{ marginBottom: 14 }}>
-            Local test database · Cloud connection not configured · {getStore().pending().length} pending sync
-          </div>}
+          {desktopEnabled() && <DesktopStatus />}
           {children}
         </section>
       </div>

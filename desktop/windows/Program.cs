@@ -1,4 +1,4 @@
-// Development host only. The runtime and fixture must be prepared separately.
+// Development host only: isolated staging or a prepared synthetic fixture.
 // Never opens the hosted site or launches a system browser.
 using System.Diagnostics;
 using System.Net;
@@ -49,8 +49,17 @@ internal sealed class ReceptionWindow : Form
             var node = Path.Combine(root, "runtime", "node.exe");
             var app = Path.Combine(root, "app", "server.js");
             var db = Environment.GetEnvironmentVariable("KANTON_DESKTOP_DB");
-            if (Environment.GetEnvironmentVariable("KANTON_DESKTOP_FIXTURE") != "1" || db is null || !Path.IsPathFullyQualified(db) || !File.Exists(db))
-                throw new InvalidOperationException("This development build needs a prepared synthetic test database.");
+            bool stage = Environment.GetEnvironmentVariable("KANTON_DESKTOP_STAGING") == "1";
+            bool fixture = Environment.GetEnvironmentVariable("KANTON_DESKTOP_FIXTURE") == "1";
+            if (stage == fixture) throw new InvalidOperationException("Choose exactly one development environment.");
+            if (stage) {
+                var folder = Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData), "KantonReception", "Staging");
+                Directory.CreateDirectory(folder);
+                db = Path.Combine(folder, "hotel.sqlite");
+                Text += " (STAGING TEST)";
+            }
+            if (db is null || !Path.IsPathFullyQualified(db) || (fixture && !File.Exists(db)))
+                throw new InvalidOperationException("A prepared local test database is required.");
             if (!File.Exists(node) || !File.Exists(app)) throw new FileNotFoundException("The bundled local hotel server is missing.");
             var listener = new TcpListener(IPAddress.Loopback, 0); listener.Start();
             var port = ((IPEndPoint)listener.LocalEndpoint).Port; listener.Stop();
@@ -75,7 +84,7 @@ internal sealed class ReceptionWindow : Form
             }
             if (closing) return;
             if (!ready) throw new TimeoutException("The local engine did not respond.");
-            var data = Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData), "KantonReception", "WebView");
+            var data = Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData), "KantonReception", stage ? "StagingWebView" : "FixtureWebView");
             var environment = await CoreWebView2Environment.CreateAsync(userDataFolder:data);
             await view.EnsureCoreWebView2Async(environment);
             var core = view.CoreWebView2;

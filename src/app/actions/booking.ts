@@ -1,4 +1,5 @@
 "use server";
+import { publicBookingAvailable } from "@/lib/booking-gate";
 import { runDesktopAction, desktopEnabled } from "@/lib/desktop-action";
 
 import { redirect } from "next/navigation";
@@ -52,6 +53,7 @@ async function createBookingImpl(_prev: FormState, fd: FormData): Promise<FormSt
 
   const sb = supabaseAdmin();
   const settings = await getSettings();
+  if(source!=="walk-in" && !await publicBookingAvailable())return {error:"Online bookings are temporarily unavailable. Call "+settings.phone+" to book."};
   if (source === "kiosk" && fd.get("tablet") === "1" && !validTabletSession((await cookies()).get(TABLET_COOKIE)?.value, settings.kiosk_pin))
     redirect("/kiosk?tablet=1");
 
@@ -103,6 +105,7 @@ async function createBookingImpl(_prev: FormState, fd: FormData): Promise<FormSt
       ...(staff && room_price !== room.price ? [{ at: new Date().toISOString(), what: `Client rate: ${room.price} → ${room_price} FCFA/night`, by: staff.full_name }] : []),
     ],
   }).select("*").single();
+  if (error?.message?.includes("reception-offline-call-hotel")) return {error:"Online bookings are temporarily unavailable. Call "+settings.phone+" to book."};
   if (error || !created) return { error: "The booking could not be saved: " + (error?.message ?? "") };
 
   // Email confirmation for anyone who left an address.

@@ -70,12 +70,13 @@ export async function SiteFooter() {
 
 export async function StaffHeader({ signedIn = true }: { signedIn?: boolean }) {
   const s = await getSettings();
+  const name = s?.hotel_name ?? "KANTON Hotel V.I.P";
   return (
     <header className="topbar staff-topbar">
       <div className="wrap">
-        <Link className="brand" href={signedIn ? "/desk" : "/login"} aria-label={s.hotel_name + " staff portal"}>
+        <Link className="brand" href={signedIn ? "/desk" : "/login"} aria-label={name + " staff portal"}>
           {/* eslint-disable-next-line @next/next/no-img-element */}
-          <img className="logo" src="/logo-on-dark.png" alt={s.hotel_name} />
+          <img className="logo" src="/logo-on-dark.png" alt={name} />
           <b>Staff portal</b>
         </Link>
         <nav className="navlinks" aria-label="Staff account">

@@ -28,8 +28,8 @@ export class ReplicaSync {
    if(response?.status!=='complete'||!response.snapshot)throw Error('Incomplete cloud snapshot');
    const installed=this.store.installSnapshot(response.snapshot,generation);
    this.status={state:installed.status==='applied'?'synced':'pending',pending:this.store.pending().length};
-  }catch{
-   this.status={state:'unreachable',pending:this.store.pending().length};
+  }catch(error){
+   this.status={state:error?.code==='auth-required'?'auth-required':'unreachable',pending:this.store.pending().length};
   }
   return this.status;
  }

@@ -1,3 +1,4 @@
+import { publicBookingAvailable } from "@/lib/booking-gate";
 import { redirectStaffTo } from "@/lib/auth";
 import { SiteHeader, SiteFooter } from "@/components/chrome";
 import BookingForm from "./BookingForm";
@@ -11,6 +12,13 @@ export default async function BookPage({
   const { room } = await searchParams;
   await redirectStaffTo(room ? `/desk/new?room=${encodeURIComponent(room)}` : "/desk/new", "reservations");
   const [rooms, menu, s] = await Promise.all([getRooms(true), getMenu(true), getSettings()]);
+  if(!await publicBookingAvailable())return <>
+    <SiteHeader />
+    <main className="wrap section"><div className="panel pad"><h2>Online bookings temporarily unavailable</h2>
+    <p>Reception is currently disconnected. Please call the hotel to reserve your room.</p>
+    <a className="btn" href={"tel:"+s.phone.replace(/[^+0-9]/g,"")}>Call {s.phone}</a></div></main>
+    <SiteFooter />
+  </>;
   return (
     <>
       <SiteHeader />

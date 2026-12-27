@@ -66,6 +66,8 @@ export class DesktopStore {
     for(const table of TABLES){if(!Array.isArray(snapshot[table]))throw Error('Incomplete snapshot');const ids=new Set();for(const row of snapshot[table]){safeRow(table,row);if(ids.has(String(row.id)))throw Error('Duplicate snapshot ID');ids.add(String(row.id));}}
     return this.transaction(()=>{
       if(this.generation()!==expectedGeneration||this.pending().length) return {status:'busy'};
+      const same=[...TABLES].every(t=>json(this.list(t))===json([...snapshot[t]].sort((a,b)=>String(a.id)<String(b.id)?-1:String(a.id)>String(b.id)?1:0)));
+      if(same)return {status:'applied',generation:this.generation()};
       this.db.exec('DELETE FROM replica');
       for(const table of TABLES)for(const row of snapshot[table])this.write(table,row.id,row);
       this.bump();return {status:'applied',generation:this.generation()};

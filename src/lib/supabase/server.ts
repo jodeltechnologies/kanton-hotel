@@ -1,4 +1,4 @@
-import { desktopEnabled, authenticate, sessionUser, revokeSession } from "../../../desktop/runtime.mjs";
+import { desktopEnabled, authenticateDesktop, sessionUser, revokeSession } from "../../../desktop/runtime.mjs";
 import { cookies } from "next/headers";
 import { createServerClient } from "@supabase/ssr";
 
@@ -10,8 +10,8 @@ export async function supabaseServer() {
     return { auth: {
       getUser: async () => ({ data: { user: sessionUser(store.get(cookie)?.value) }, error: null }),
       signInWithPassword: async ({ email, password }: { email: string; password: string }) => {
-        const session = authenticate(email, password);
-        if (!session) return { data: { user: null }, error: { message: "Invalid local credentials" } };
+        const session = await authenticateDesktop(email, password);
+        if (!session) return { data: { user: null }, error: { message: "Invalid credentials or the hotel account is unavailable" } };
         revokeSession(store.get(cookie)?.value);
         store.set(cookie, session.token, { httpOnly: true, sameSite: "strict", path: "/", maxAge: 28800 });
         return { data: { user: session.user }, error: null };

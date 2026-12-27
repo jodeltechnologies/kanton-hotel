@@ -28,6 +28,7 @@ internal sealed class ReceptionWindow : Form
     public ReceptionWindow()
     {
         Text = "KANTON Hotel V.I.P. | Reception";
+        Icon = System.Drawing.Icon.ExtractAssociatedIcon(Application.ExecutablePath);
         Width = 1280; Height = 820; MinimumSize = new Size(850, 600);
         StartPosition = FormStartPosition.CenterScreen;
         Controls.Add(view); Controls.Add(loading); loading.BringToFront();

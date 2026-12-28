@@ -9,12 +9,15 @@ using Microsoft.Web.WebView2.WinForms;
 internal static class Program
 {
     [STAThread]
-    private static void Main()
+    private static int Main(string[] args)
     {
+        if (args.Length == 1 && (args[0] == "--protect-token" || args[0] == "--reveal-token"))
+            return CredentialVault.Run(args[0]);
         ApplicationConfiguration.Initialize();
         using var mutex = new Mutex(true, "Local\\KantonReceptionDesktop", out bool first);
-        if (!first) { MessageBox.Show("KANTON Reception is already open."); return; }
+        if (!first) { MessageBox.Show("KANTON Reception is already open."); return 0; }
         Application.Run(new ReceptionWindow());
+        return 0;
     }
 }
 
@@ -75,6 +78,7 @@ internal sealed class ReceptionWindow : Form
             start.Environment["KANTON_DESKTOP_DB"] = db;
             start.Environment["KANTON_DESKTOP_STAGING"] = stage ? "1" : "0";
             start.Environment["KANTON_DESKTOP_FIXTURE"] = fixture ? "1" : "0";
+            start.Environment["KANTON_TOKEN_HELPER"] = Application.ExecutablePath;
             start.Environment.Remove("SUPABASE_SERVICE_ROLE_KEY");
             start.Environment.Remove("RESEND_API_KEY");
             server = Process.Start(start) ?? throw new InvalidOperationException("Local engine could not start.");

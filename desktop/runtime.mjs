@@ -69,6 +69,7 @@ function runtime(){
 }
 function persistToken(actor,token){
  const s=getStore(),encrypted=protectToken(token);
+ if(process.platform==='win32'&&!encrypted)throw new CloudError('vault-unavailable','Windows could not protect the hotel sign-in.');
  if(encrypted)s.db.prepare('INSERT INTO desktop_cloud_tokens VALUES(?,?) ON CONFLICT(staff_id) DO UPDATE SET encrypted=excluded.encrypted').run(actor,encrypted);
 }
 function restoreCloud(actor){

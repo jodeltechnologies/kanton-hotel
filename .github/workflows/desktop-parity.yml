@@ -103,6 +103,7 @@ jobs:
           $env:KANTON_DESKTOP_DB=Join-Path $env:RUNNER_TEMP 'windows-smoke.sqlite'
           $env:KANTON_FIXTURE_PASSWORD=[guid]::NewGuid().ToString('N')
           $env:KANTON_FIXTURE_READY_FILE=Join-Path $env:RUNNER_TEMP 'embedded-ready.txt'
+          $env:KANTON_TOKEN_HELPER=Join-Path $bundle 'KantonReception.exe'
           & "$bundle/runtime/node.exe" --input-type=module -e "import {protectToken,revealToken} from './desktop/token-vault.mjs';import assert from 'node:assert/strict';const token='synthetic-'+crypto.randomUUID();const encrypted=protectToken(token);assert.ok(encrypted && !encrypted.includes(token));assert.equal(revealToken(encrypted),token);console.log('Windows DPAPI round trip passed');"
           if ($LASTEXITCODE -ne 0) { throw 'DPAPI test failed' }
           & "$bundle/runtime/node.exe" desktop/fixture.mjs

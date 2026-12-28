@@ -80,3 +80,5 @@ booking gate only during that supervised cutover. Use the owner account and
 explicit test record confirmation for any production cleanup after approval.
 
 The dependency audit and original UI smoke test passed at commit `74837fc`. Windows packaging now includes the Node executable, original standalone UI, native host, and a staging-only launch guide. The package is only a validation artifact, not a production installer. Cloud identity is verified before replay; an explicitly refused or changed staff identity invalidates its cached credentials and sessions without deleting pending operations.
+
+Windows credential protection uses the native host's CurrentUser DPAPI helper. It passes tokens through redirected streams, never command arguments, and a Windows login is refused if the vault cannot safely persist its refresh token. Existing staging-only cached accounts may need to sign in again after this change.

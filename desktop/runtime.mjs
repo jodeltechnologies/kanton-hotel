@@ -81,6 +81,17 @@ function restoreCloud(actor){
 function cloudFor(actor){
  const c=restoreCloud(actor);if(!c)throw new CloudError('auth-required','Sign in to sync queued work.');return c;
 }
+function invalidateActor(actor){
+ const s=getStore(),r=runtime();
+ s.transaction(()=>{
+  s.db.prepare('DELETE FROM desktop_sessions WHERE staff_id=?').run(actor);
+  s.db.prepare('DELETE FROM desktop_credentials WHERE staff_id=?').run(actor);
+  s.db.prepare('DELETE FROM desktop_cloud_tokens WHERE staff_id=?').run(actor);
+ });
+ r.clients.delete(actor);
+ if(r.currentActor===actor)r.currentActor=null;
+ // A revoked account's pending commands remain intact for supervised resolution.
+}
 function startSync(actor){
  if(!stagingEnabled())return;
  const r=runtime();r.currentActor=actor;
@@ -102,12 +113,19 @@ export async function syncNow(){
  running=(async()=>{
   try{
    const cloud=cloudFor(actor);const role=getStore().get('staff',actor)?.role;
+   let staff;
+   try{staff=await cloud.identity();}
+   catch(error){
+    if(['auth-required','staff-forbidden'].includes(error?.code)){invalidateActor(actor);r.status={state:'auth-required'};return r.status;}
+    throw error;
+   }
+   if(staff.role!==role){await cloud.ready(false).catch(()=>{});invalidateActor(actor);r.status={state:'auth-required'};return r.status;}
    if(['owner','manager','receptionist'].includes(role)&&getStore().pending().length)await cloud.ready(false);
    const status=await r.sync.sync();r.status=status;
    if(status.state==='synced'&&getStore().pending().length===0&&r.currentActor===actor&&['owner','manager','receptionist'].includes(role))await cloud.ready(true);
    if(status.state==='auth-required')r.status={...status,state:'auth-required'};
    return r.status;
-  }catch(error){r.status={state:error?.code==='auth-required'?'auth-required':'unreachable'};return r.status}
+  }catch(error){r.status={state:['auth-required','staff-forbidden'].includes(error?.code)?'auth-required':'unreachable'};return r.status}
  })().finally(()=>{running=null});
  return running;
 }

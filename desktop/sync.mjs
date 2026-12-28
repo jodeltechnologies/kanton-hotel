@@ -29,7 +29,7 @@ export class ReplicaSync {
    const installed=this.store.installSnapshot(response.snapshot,generation);
    this.status={state:installed.status==='applied'?'synced':'pending',pending:this.store.pending().length};
   }catch(error){
-   this.status={state:error?.code==='auth-required'?'auth-required':'unreachable',pending:this.store.pending().length};
+   this.status={state:['auth-required','staff-forbidden'].includes(error?.code)?'auth-required':'unreachable',pending:this.store.pending().length};
   }
   return this.status;
  }

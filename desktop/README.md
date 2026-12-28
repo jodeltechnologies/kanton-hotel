@@ -34,7 +34,7 @@ No live hotel records, credentials, or production service key are included in th
 
 ## Current development status
 
-The original staff screens use the SQLite query adapter and original server actions in desktop runtime mode. Synthetic transactions, login, logout, restart, role restrictions and failed replay are covered by tests. The real cloud gateway is deliberately not configured; remote staff credentials and real guest records have not been imported. Guest kiosk, account administration and media transfer currently require a connected gateway and are not usable in this test runtime. There is no production-ready installer. A successful compile does not establish full feature parity or actual synchronization.
+The original staff screens use the SQLite query adapter and original server actions in desktop runtime mode. Synthetic transactions, login, logout, restart, role restrictions and failed replay are covered by tests. The isolated staging gateway is configured; production staff credentials and real guest records have not been imported. Guest kiosk, account administration and media transfer currently require a connected gateway and are not usable in this test runtime. There is no production-ready installer. A successful compile does not establish full feature parity or actual synchronization.
 
 ## Staging connectivity, 27 December 2026
 
@@ -71,10 +71,12 @@ The refresh token is protected using Windows CurrentUser DPAPI (plaintext
 tokens are not written to disk). A real Windows restart/reconnect exercise
 is still required; the real network test reopened SQLite on Linux, not Windows.
 
-Before production: resolve dependency advisories and test every management,
+Before production: test every management,
 staff account/password, kiosk/LAN, print, media and online message workflow;
 verify the Windows token vault and backup/restore on the reception computer;
 establish one offline-writer reception host with a safe cutover and review
 the full gateway including production database permissions. Activate the public
 booking gate only during that supervised cutover. Use the owner account and
 explicit test record confirmation for any production cleanup after approval.
+
+The dependency audit and original UI smoke test passed at commit `74837fc`. Windows packaging now includes the Node executable, original standalone UI, native host, and a staging-only launch guide. The package is only a validation artifact, not a production installer. Cloud identity is verified before replay; an explicitly refused or changed staff identity invalidates its cached credentials and sessions without deleting pending operations.

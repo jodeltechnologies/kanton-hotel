@@ -2,6 +2,7 @@ import { STAGE_URL,STAGE_KEY } from './staging-config.mjs';
 export class CloudError extends Error{constructor(code,message){super(message);this.code=code;}}
 const network=()=>new CloudError('unreachable','Hotel service is unavailable.');
 const denied=()=>new CloudError('auth-required','Sign in again to the hotel service.');
+const forbidden=()=>new CloudError('staff-forbidden','Hotel staff access has been withdrawn.');
 const validToken=t=>typeof t==='string'&&t.length>10&&t.length<16384;
 export class StageCloud {
  constructor({fetcher=fetch,onRefresh=()=>{},base=STAGE_URL,key=STAGE_KEY}={}){
@@ -13,7 +14,8 @@ export class StageCloud {
    response=await this.fetcher(this.base+path,{method:'POST',headers:{apikey:this.key,'Content-Type':'application/json',...(bearer?{Authorization:'Bearer '+bearer}:{})},body:JSON.stringify(body),redirect:'error',signal:AbortSignal.timeout(15000)});
   }catch{throw network()}
   if(response.status>=500||response.status===429)throw network();
-  if(response.status===401||response.status===403)throw denied();
+  if(response.status===401)throw denied();
+  if(response.status===403)throw forbidden();
   const value=await response.json().catch(()=>{throw network()});
   if(response.status===409)return {status:'conflict'};
   if(!response.ok)throw new CloudError('rejected','The hotel service rejected the request.');
@@ -29,19 +31,24 @@ export class StageCloud {
   const auth=await this.request('/auth/v1/token?grant_type=password',{email,password});
   // Persist no credential before the authenticated staff check below succeeds.
   const persist=this.onRefresh;this.onRefresh=()=>{};
-  try{await this.acceptAuth(auth,null);const result=await this.call({kind:'identity'});if(result?.status!=='verified'||result.staff?.id!==this.actor||!result.staff.active)throw denied();await persist(this.actor,this.refreshToken);return result.staff;}
+  try{await this.acceptAuth(auth,null);const staff=await this.identity();await persist(this.actor,this.refreshToken);return staff;}
   finally{this.onRefresh=persist}
  }
  restore(actor,refreshToken){if(!actor||!validToken(refreshToken))throw denied();this.actor=actor;this.refreshToken=refreshToken;this.access=null;this.expires=0;}
  async refresh(){
   if(this.refreshing)return this.refreshing;
-  this.refreshing=(async()=>{if(!this.refreshToken)throw denied();const auth=await this.request('/auth/v1/token?grant_type=refresh_token',{refresh_token:this.refreshToken});await this.acceptAuth(auth,this.actor)})().finally(()=>{this.refreshing=null});
+  this.refreshing=(async()=>{if(!this.refreshToken)throw denied();let auth;try{auth=await this.request('/auth/v1/token?grant_type=refresh_token',{refresh_token:this.refreshToken});}catch(e){if(e.code==='rejected')throw denied();throw e;}await this.acceptAuth(auth,this.actor)})().finally(()=>{this.refreshing=null});
   return this.refreshing;
  }
  async call(body){
   if(!this.access||Date.now()+30000>=this.expires)await this.refresh();
   try{return await this.request('/functions/v1/kanton-parity-sync',body,this.access)}
   catch(error){if(error?.code!=='auth-required')throw error;await this.refresh();return this.request('/functions/v1/kanton-parity-sync',body,this.access)}
+ }
+ async identity(){
+  const result=await this.call({kind:'identity'});
+  if(result?.status!=='verified'||result.staff?.id!==this.actor||!result.staff.active)throw denied();
+  return result.staff;
  }
  async push(command){
   if(command.actor!==this.actor)throw denied();

@@ -53,10 +53,78 @@ jobs:
           node desktop/ui-smoke.mjs
   windows-host:
     runs-on: windows-2022
-    timeout-minutes: 10
+    timeout-minutes: 25
     steps:
       - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '24.24.0'
       - uses: actions/setup-dotnet@v4
         with:
           dotnet-version: '8.0.x'
       - run: dotnet build desktop/windows/KantonReception.csproj --configuration Release
+      - run: npm ci
+      - name: Build original app for Windows
+        run: npm run build
+        env:
+          KANTON_DESKTOP_BUILD: '1'
+          NEXT_PUBLIC_SUPABASE_URL: 'https://example.invalid'
+          NEXT_PUBLIC_SUPABASE_ANON_KEY: 'nonproduction-build-placeholder'
+          SUPABASE_SERVICE_ROLE_KEY: 'nonproduction-build-placeholder'
+          NEXT_TELEMETRY_DISABLED: '1'
+      - name: Assemble self-contained staging bundle
+        shell: pwsh
+        run: |
+          $ErrorActionPreference = 'Stop'
+          $bundle = Join-Path $env:RUNNER_TEMP 'KANTON-STAGING'
+          dotnet publish desktop/windows/KantonReception.csproj -c Release -r win-x64 --self-contained true -o $bundle
+          if ($LASTEXITCODE -ne 0) { throw 'Windows publish failed' }
+          New-Item -ItemType Directory -Force "$bundle/runtime", "$bundle/app" | Out-Null
+          $node = (Get-Command node.exe).Source
+          Copy-Item $node "$bundle/runtime/node.exe"
+          $license = Join-Path (Split-Path $node) 'LICENSE'
+          if (!(Test-Path $license)) { throw 'Node distribution license is missing' }
+          Copy-Item $license "$bundle/runtime/NODE-LICENSE.txt"
+          Copy-Item -Force -Recurse .next/standalone/* "$bundle/app"
+          # PowerShell wildcard behavior for hidden directories varies.
+          if (!(Test-Path "$bundle/app/.next")) { Copy-Item -Force -Recurse .next/standalone/.next "$bundle/app/.next" }
+          Copy-Item -Force -Recurse public "$bundle/app/public"
+          Copy-Item -Force -Recurse .next/static "$bundle/app/.next/static"
+          Copy-Item desktop/WINDOWS-STAGING.txt "$bundle/READ-ME-FIRST.txt"
+          if (!(Test-Path "$bundle/KantonReception.exe") -or !(Test-Path "$bundle/app/server.js") -or !(Test-Path "$bundle/app/.next/BUILD_ID")) { throw 'Incomplete Windows payload' }
+      - name: Verify Windows DPAPI and embedded WebView login
+        shell: pwsh
+        run: |
+          $ErrorActionPreference = 'Stop'
+          $bundle = Join-Path $env:RUNNER_TEMP 'KANTON-STAGING'
+          $env:NEXT_PUBLIC_KANTON_DESKTOP='1'
+          $env:KANTON_DESKTOP_RUNTIME='1'
+          $env:KANTON_DESKTOP_FIXTURE='1'
+          $env:KANTON_DESKTOP_DB=Join-Path $env:RUNNER_TEMP 'windows-smoke.sqlite'
+          $env:KANTON_FIXTURE_PASSWORD=[guid]::NewGuid().ToString('N')
+          $env:KANTON_FIXTURE_READY_FILE=Join-Path $env:RUNNER_TEMP 'embedded-ready.txt'
+          & "$bundle/runtime/node.exe" --input-type=module -e "import {protectToken,revealToken} from './desktop/token-vault.mjs';import assert from 'node:assert/strict';const token='synthetic-'+crypto.randomUUID();const encrypted=protectToken(token);assert.ok(encrypted && !encrypted.includes(token));assert.equal(revealToken(encrypted),token);console.log('Windows DPAPI round trip passed');"
+          if ($LASTEXITCODE -ne 0) { throw 'DPAPI test failed' }
+          & "$bundle/runtime/node.exe" desktop/fixture.mjs
+          if ($LASTEXITCODE -ne 0) { throw 'Fixture setup failed' }
+          $process=Start-Process -FilePath "$bundle/KantonReception.exe" -WorkingDirectory $bundle -PassThru
+          try {
+            for ($i=0; $i -lt 90; $i++) {
+              if (Test-Path $env:KANTON_FIXTURE_READY_FILE) { break }
+              if ($process.HasExited) { throw 'Native host stopped early' }
+              Start-Sleep -Seconds 1
+            }
+            if (!(Test-Path $env:KANTON_FIXTURE_READY_FILE)) { throw 'Embedded WebView2 did not reach login' }
+            Get-Content $env:KANTON_FIXTURE_READY_FILE
+          } finally {
+            if (!$process.HasExited) {
+              $null = $process.CloseMainWindow()
+              if (!$process.WaitForExit(10000)) { taskkill.exe /PID $process.Id /T /F }
+            }
+          }
+      - uses: actions/upload-artifact@v4
+        with:
+          name: KANTON-Windows-STAGING-ONLY
+          path: ${{ runner.temp }}/KANTON-STAGING/
+          if-no-files-found: error
+          retention-days: 7

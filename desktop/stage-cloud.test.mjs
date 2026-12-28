@@ -39,3 +39,21 @@ test('restored refresh token cannot switch identity',async()=>{
  cloud.restore(id,'refresh-token-one');
  await assert.rejects(()=>cloud.pull(),e=>e.code==='auth-required');
 });
+
+test('authenticated staff withdrawal is authoritative and is not retried as a token expiry',async()=>{
+ let refreshes=0,checks=0;
+ const cloud=new StageCloud({fetcher:async(url,req)=>{
+  if(url.includes('grant_type=password'))return response(auth('one'));
+  if(url.includes('grant_type=refresh_token')){refreshes++;return response(auth('two'));}
+  if(JSON.parse(req.body).kind==='identity')return ++checks===1?response({status:'verified',staff}):response({},403);
+  return response({},400);
+ }});
+ await cloud.login('synthetic@example.invalid','fixture-password');
+ await assert.rejects(()=>cloud.identity(),e=>e.code==='staff-forbidden');
+ assert.equal(refreshes,0);
+});
+test('explicitly rejected refresh requires fresh login, not offline fallback',async()=>{
+ const cloud=new StageCloud({fetcher:async()=>response({},400)});
+ cloud.restore(id,'refresh-token-one');
+ await assert.rejects(()=>cloud.identity(),e=>e.code==='auth-required');
+});

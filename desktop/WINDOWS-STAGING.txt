@@ -1,0 +1,20 @@
+KANTON HOTEL V.I.P. RECEPTION
+WINDOWS STAGING VALIDATION ONLY
+
+This package contains the original KANTON interface in an embedded
+Windows window, with the local server and Node runtime included.
+It is not a production installer. Do not enter real guest information.
+
+Requirements: Windows x64 and Microsoft Edge WebView2 Runtime.
+Double-click KantonReception.exe. There is no activation file or
+computer registration. Sign in with an authorised STAGING account.
+The first sign-in requires an internet connection. After first sign-in,
+offline credentials and synthetic local data remain in a separate
+LocalAppData/KantonReception/Staging database.
+
+Do not remove or replace the existing live reception software. This
+package cannot connect to the production hotel or use its guest data.
+Account administration, tablet LAN and room media are not yet enabled.
+Thermal printer output on the hotel computer is still unverified.
+
+No production service key, staff passwords, or guest records are included.

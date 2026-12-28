@@ -49,9 +49,11 @@ internal sealed class ReceptionWindow : Form
             var node = Path.Combine(root, "runtime", "node.exe");
             var app = Path.Combine(root, "app", "server.js");
             var db = Environment.GetEnvironmentVariable("KANTON_DESKTOP_DB");
-            bool stage = Environment.GetEnvironmentVariable("KANTON_DESKTOP_STAGING") == "1";
             bool fixture = Environment.GetEnvironmentVariable("KANTON_DESKTOP_FIXTURE") == "1";
-            if (stage == fixture) throw new InvalidOperationException("Choose exactly one development environment.");
+            bool stage = !fixture;
+            // Double-click opens isolated staging without an activation or setup file.
+            if (fixture && Environment.GetEnvironmentVariable("KANTON_DESKTOP_STAGING") == "1")
+                throw new InvalidOperationException("Choose exactly one development environment.");
             if (stage) {
                 var folder = Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData), "KantonReception", "Staging");
                 Directory.CreateDirectory(folder);
@@ -71,6 +73,8 @@ internal sealed class ReceptionWindow : Form
             start.Environment["NEXT_PUBLIC_KANTON_DESKTOP"] = "1";
             start.Environment["KANTON_DESKTOP_RUNTIME"] = "1";
             start.Environment["KANTON_DESKTOP_DB"] = db;
+            start.Environment["KANTON_DESKTOP_STAGING"] = stage ? "1" : "0";
+            start.Environment["KANTON_DESKTOP_FIXTURE"] = fixture ? "1" : "0";
             start.Environment.Remove("SUPABASE_SERVICE_ROLE_KEY");
             start.Environment.Remove("RESEND_API_KEY");
             server = Process.Start(start) ?? throw new InvalidOperationException("Local engine could not start.");
@@ -95,6 +99,14 @@ internal sealed class ReceptionWindow : Form
             bool IsLocal(string uri) => Uri.TryCreate(uri, UriKind.Absolute, out var target) && target.Scheme == origin.Scheme && target.Host == origin.Host && target.Port == origin.Port;
             core.NavigationStarting += (_,e) => { if (!IsLocal(e.Uri)) e.Cancel = true; };
             core.NewWindowRequested += (_,e) => { e.Handled = true; if (IsLocal(e.Uri)) core.Navigate(e.Uri); };
+            // The CI fixture can verify that the actual bundled WebView is ready;
+            // this diagnostic is never enabled for a staging or hotel launch.
+            var readyFile = fixture ? Environment.GetEnvironmentVariable("KANTON_FIXTURE_READY_FILE") : null;
+            if (!string.IsNullOrEmpty(readyFile) && Path.IsPathFullyQualified(readyFile))
+                core.NavigationCompleted += (_,e) => {
+                    if(e.IsSuccess && IsLocal(core.Source) && new Uri(core.Source).AbsolutePath == "/login")
+                        File.WriteAllText(readyFile, "KANTON embedded login ready");
+                };
             core.Navigate(new Uri(origin,"login").ToString());
             loading.Visible = false;
         }

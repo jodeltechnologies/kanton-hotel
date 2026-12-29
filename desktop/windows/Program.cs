@@ -27,6 +27,17 @@ internal sealed class ReceptionWindow : Form
     private readonly Label loading = new() { Dock = DockStyle.Fill, TextAlign = ContentAlignment.MiddleCenter, Text = "Opening KANTON Reception…" };
     private Process? server;
     private bool closing;
+    private string? startupLog;
+    private readonly object logLock = new();
+    private volatile bool captureStartup = true;
+    private int logLines;
+
+    private void Log(string message)
+    {
+        if (startupLog is null) return;
+        try { lock (logLock) { if (logLines++ < 200) File.AppendAllText(startupLog, DateTimeOffset.Now.ToString("u") + " " + message[..Math.Min(message.Length, 1000)] + Environment.NewLine); } }
+        catch (IOException) { } catch (UnauthorizedAccessException) { }
+    }
 
     public ReceptionWindow()
     {
@@ -49,6 +60,12 @@ internal sealed class ReceptionWindow : Form
         try
         {
             var root = AppContext.BaseDirectory;
+            var logFolder = Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData), "KantonReception", "Diagnostics");
+            Directory.CreateDirectory(logFolder);
+            startupLog = Path.Combine(logFolder, "startup.log");
+            File.WriteAllText(startupLog, "KANTON local startup " + DateTimeOffset.Now.ToString("u") + Environment.NewLine);
+            Log("Windows " + Environment.OSVersion.Version + "; architecture " + System.Runtime.InteropServices.RuntimeInformation.OSArchitecture);
+            Log("Application path: " + root);
             var node = Path.Combine(root, "runtime", "node.exe");
             var app = Path.Combine(root, "app", "server.js");
             var db = Environment.GetEnvironmentVariable("KANTON_DESKTOP_DB");
@@ -69,7 +86,7 @@ internal sealed class ReceptionWindow : Form
             var listener = new TcpListener(IPAddress.Loopback, 0); listener.Start();
             var port = ((IPEndPoint)listener.LocalEndpoint).Port; listener.Stop();
             var origin = new Uri($"http://127.0.0.1:{port}/");
-            var start = new ProcessStartInfo(node) { UseShellExecute = false, CreateNoWindow = true, WorkingDirectory = Path.GetDirectoryName(app)! };
+            var start = new ProcessStartInfo(node) { UseShellExecute = false, CreateNoWindow = true, RedirectStandardOutput = true, RedirectStandardError = true, WorkingDirectory = Path.GetDirectoryName(app)! };
             start.ArgumentList.Add(app);
             start.Environment["HOSTNAME"] = "127.0.0.1";
             start.Environment["PORT"] = port.ToString();
@@ -81,17 +98,28 @@ internal sealed class ReceptionWindow : Form
             start.Environment["KANTON_TOKEN_HELPER"] = Application.ExecutablePath;
             start.Environment.Remove("SUPABASE_SERVICE_ROLE_KEY");
             start.Environment.Remove("RESEND_API_KEY");
-            server = Process.Start(start) ?? throw new InvalidOperationException("Local engine could not start.");
-            using var client = new HttpClient { Timeout = TimeSpan.FromSeconds(2) };
+            start.Environment.Remove("NODE_OPTIONS");
+            start.Environment.Remove("NODE_PATH");
+            server = new Process { StartInfo = start };
+            server.OutputDataReceived += (_, e) => { if (captureStartup && e.Data is not null) Log("engine: " + e.Data); };
+            server.ErrorDataReceived += (_, e) => { if (captureStartup && e.Data is not null) Log("engine error: " + e.Data); };
+            if (!server.Start()) throw new InvalidOperationException("Local engine could not start.");
+            server.BeginOutputReadLine(); server.BeginErrorReadLine();
+            using var client = new HttpClient(new HttpClientHandler { UseProxy = false }) { Timeout = TimeSpan.FromSeconds(2) };
             bool ready = false;
             for (int i=0; i<40 && !closing; i++) {
-                if (server.HasExited) throw new InvalidOperationException("Local engine stopped while starting.");
+                if (server.HasExited) {
+                    server.WaitForExit();
+                    throw new InvalidOperationException($"Local engine stopped while starting (exit {server.ExitCode}, 0x{unchecked((uint)server.ExitCode):X8}).");
+                }
                 try { using var response = await client.GetAsync(new Uri(origin, "login")); if(response.IsSuccessStatusCode){ready=true;break;} }
                 catch(HttpRequestException){} catch(TaskCanceledException){}
                 await Task.Delay(500);
             }
             if (closing) return;
             if (!ready) throw new TimeoutException("The local engine did not respond.");
+            Log("Local engine reached login.");
+            captureStartup = false;
             var data = Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData), "KantonReception", stage ? "StagingWebView" : "FixtureWebView");
             var environment = await CoreWebView2Environment.CreateAsync(userDataFolder:data);
             await view.EnsureCoreWebView2Async(environment);
@@ -111,13 +139,17 @@ internal sealed class ReceptionWindow : Form
                     if(e.IsSuccess && IsLocal(core.Source) && new Uri(core.Source).AbsolutePath == "/login")
                         File.WriteAllText(readyFile, "KANTON embedded login ready");
                 };
+            core.NavigationCompleted += (_, e) => { if (e.IsSuccess && IsLocal(core.Source) && new Uri(core.Source).AbsolutePath == "/login") Log("Embedded login ready."); };
             core.Navigate(new Uri(origin,"login").ToString());
             loading.Visible = false;
         }
         catch(Exception ex)
         {
+            Log("Startup failed: " + ex.GetType().Name + ": " + ex.Message);
             StopServer();
-            loading.Text = "Unable to open KANTON Reception.\n" + ex.Message;
+            loading.Text = "Unable to open KANTON Reception.\n" + ex.Message + "\n\nStartup log: " + startupLog + "\n\nClick to copy the log location.";
+            loading.Cursor = Cursors.Hand;
+            loading.Click += (_, _) => { if (startupLog is not null) Clipboard.SetText(startupLog); };
         }
     }
 }

@@ -19,7 +19,7 @@ export async function signIn(_prev: FormState, fd: FormData): Promise<FormState>
   const next = String(fd.get("next") ?? "/desk");
   const sb = await supabaseServer();
   const { data, error } = await sb.auth.signInWithPassword({ email, password });
-  if (error) return { error: "That email and password do not match an account." };
+  if (error) return { error: desktopEnabled() ? error.message : "That email and password do not match an account." };
 
   const { data: staff } = await supabaseAdmin().from("staff").select("*").eq("id", data.user.id).single();
   if (!staff || !staff.active) {

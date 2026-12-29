@@ -3,6 +3,7 @@ import { localClient,withLocalLock } from './query.mjs';
 import { ReplicaSync } from './sync.mjs';
 import { StageCloud, CloudError } from './stage-cloud.mjs';
 import { protectToken,revealToken } from './token-vault.mjs';
+import { createPasswordVault,isPasswordVault } from './password-vault.mjs';
 import { createHash, randomBytes, scryptSync, timingSafeEqual } from 'node:crypto';
 import { isAbsolute } from 'node:path';
 
@@ -64,18 +65,23 @@ export function authenticate(email,password){
  return newSession(s,c.staff_id,name);
 }
 function runtime(){
- if(!globalThis[runtimeKey])globalThis[runtimeKey]={currentActor:null,clients:new Map(),sync:null,timer:null,status:{state:'local'}};
+ if(!globalThis[runtimeKey])globalThis[runtimeKey]={currentActor:null,clients:new Map(),vaults:new Map(),sync:null,timer:null,status:{state:'local'}};
  return globalThis[runtimeKey];
 }
+function unlockVault(actor,password){
+ const s=getStore(),r=runtime(),row=s.db.prepare('SELECT encrypted FROM desktop_cloud_tokens WHERE staff_id=?').get(actor);
+ const vault=createPasswordVault(password,actor,row?.encrypted);
+ r.vaults.get(actor)?.dispose();r.vaults.set(actor,vault);
+}
 function persistToken(actor,token){
- const s=getStore(),encrypted=protectToken(token);
- if(process.platform==='win32'&&!encrypted)throw new CloudError('vault-unavailable','Windows could not protect the hotel sign-in.');
+ const s=getStore(),encrypted=protectToken(token)||runtime().vaults.get(actor)?.seal(token);
+ if(!encrypted)throw new CloudError('vault-unavailable','The local credential could not be protected.');
  if(encrypted)s.db.prepare('INSERT INTO desktop_cloud_tokens VALUES(?,?) ON CONFLICT(staff_id) DO UPDATE SET encrypted=excluded.encrypted').run(actor,encrypted);
 }
 function restoreCloud(actor){
  const r=runtime();if(r.clients.has(actor))return r.clients.get(actor);
  const row=getStore().db.prepare('SELECT encrypted FROM desktop_cloud_tokens WHERE staff_id=?').get(actor);
- const token=row?revealToken(row.encrypted):null;
+ const token=row?(isPasswordVault(row.encrypted)?r.vaults.get(actor)?.open(row.encrypted):revealToken(row.encrypted)):null;
  if(!token)return null;
  const cloud=new StageCloud({onRefresh:persistToken});cloud.restore(actor,token);r.clients.set(actor,cloud);return cloud;
 }
@@ -89,7 +95,7 @@ function invalidateActor(actor){
   s.db.prepare('DELETE FROM desktop_credentials WHERE staff_id=?').run(actor);
   s.db.prepare('DELETE FROM desktop_cloud_tokens WHERE staff_id=?').run(actor);
  });
- r.clients.delete(actor);
+ r.clients.delete(actor);r.vaults.get(actor)?.dispose();r.vaults.delete(actor);
  if(r.currentActor===actor)r.currentActor=null;
  // A revoked account's pending commands remain intact for supervised resolution.
 }
@@ -138,25 +144,27 @@ export function desktopStatus(){
 export async function authenticateDesktop(email,password){
  if(!stagingEnabled())return authenticate(email,password);
  const s=getStore(),name=nameOf(email);
- if(!name||name.length>254||typeof password!=='string'||password.length>512||rateLimited(s,name))return null;
+ if(!name||name.length>254||typeof password!=='string'||password.length>512)return null;
+ if(rateLimited(s,name))throw new CloudError('rate-limited','Too many attempts. Wait five minutes before trying again.');
  let staff,cloud;
  try{
   // Existing cloud account, never a new device registration.
   cloud=new StageCloud();staff=await cloud.login(name,password);
-  if(!['owner','manager','receptionist','cashier'].includes(staff.role))return null;
+  if(!['owner','manager','receptionist','cashier'].includes(staff.role))throw new CloudError('staff-forbidden','This role cannot use local reception.');
   // First connection must download a complete authorised snapshot. Never
   // replace an offline queue just to allow a different account to sign in.
   if(s.pending().length){
-   if(!s.get('settings','1')||!s.get('staff',staff.id)?.active||s.pending().some(c=>c.actor!==staff.id&&!restoreCloud(c.actor)))return null;
+   if(!s.get('settings','1')||!s.get('staff',staff.id)?.active||s.pending().some(c=>c.actor!==staff.id&&!restoreCloud(c.actor)))throw new CloudError('local-signin-failed','Pending transactions require the original staff account.');
    // Known cloud privilege revocation takes effect immediately.
    const old=s.get('staff',staff.id);
-   if(old.role!==staff.role||!staff.active)return null;
+   if(old.role!==staff.role||!staff.active)throw new CloudError('staff-forbidden','Staff permissions changed.');
   }else{
    const generation=s.generation();
    const snap=await cloud.pull();
-   if(snap?.status!=='complete'||!snap.snapshot?.settings?.length||!snap.snapshot?.staff?.some(x=>x.id===staff.id&&x.active))return null;
-   if(s.installSnapshot(snap.snapshot,generation).status!=='applied')return null;
+   if(snap?.status!=='complete'||!snap.snapshot?.settings?.length||!snap.snapshot?.staff?.some(x=>x.id===staff.id&&x.active))throw new CloudError('local-signin-failed','The hotel snapshot is incomplete.');
+   if(s.installSnapshot(snap.snapshot,generation).status!=='applied')throw new CloudError('local-signin-failed','The local records changed during sign-in.');
   }
+  unlockVault(staff.id,password);
   cloud.onRefresh=persistToken;persistToken(staff.id,cloud.refreshToken);
   runtime().clients.set(staff.id,cloud);cacheCredential(s,name,staff.id,password,Date.now()+sevenDays);
   const local=newSession(s,staff.id,name);startSync(staff.id);void syncNow();
@@ -164,16 +172,20 @@ export async function authenticateDesktop(email,password){
  }catch(error){
   // Only a network outage permits cached sign-in. Explicit wrong password,
   // revoked user and denied role do not fall back.
-  if(error?.code!=='unreachable'){recordFailure(s,name);return null;}
+  if(error?.code!=='unreachable'){
+   if(['auth-required','rejected','staff-forbidden'].includes(error?.code)){recordFailure(s,name);return null;}
+   throw new CloudError('local-signin-failed','The hotel account was verified, but local sign-in could not be prepared. Please contact support.');
+  }
   const local=authenticate(name,password);
-  if(local){startSync(local.user.id);void syncNow();}
-  return local;
+  if(local){unlockVault(local.user.id,password);startSync(local.user.id);void syncNow();return local;}
+  throw new CloudError('unreachable','The hotel service could not be reached. Connect to the internet for the first sign-in.');
  }
 }
 export function sessionUser(token){
  if(!token||!/^[a-f0-9]{64}$/.test(token))return null;
  const s=getStore(),r=s.db.prepare('SELECT staff_id,expires_at FROM desktop_sessions WHERE token_hash=?').get(hash(token));
  if(!r||r.expires_at<=Date.now()||!s.get('staff',r.staff_id)?.active)return null;
+ if(stagingEnabled()){const saved=s.db.prepare('SELECT encrypted FROM desktop_cloud_tokens WHERE staff_id=?').get(r.staff_id);if(isPasswordVault(saved?.encrypted)&&!runtime().vaults.has(r.staff_id))return null;}
  if(stagingEnabled()&&!runtime().currentActor){startSync(r.staff_id);void syncNow();}
  return {id:r.staff_id};
 }

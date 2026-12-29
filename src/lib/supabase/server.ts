@@ -10,7 +10,12 @@ export async function supabaseServer() {
     return { auth: {
       getUser: async () => ({ data: { user: sessionUser(store.get(cookie)?.value) }, error: null }),
       signInWithPassword: async ({ email, password }: { email: string; password: string }) => {
-        const session = await authenticateDesktop(email, password);
+        let session;
+        try { session = await authenticateDesktop(email, password); }
+        catch (e: any) {
+          const known = ["rate-limited", "unreachable", "local-signin-failed"];
+          return { data: { user: null }, error: { message: known.includes(e?.code) ? e.message : "The local sign-in could not be completed. Please contact support." } };
+        }
         if (!session) return { data: { user: null }, error: { message: "Invalid credentials or the hotel account is unavailable" } };
         revokeSession(store.get(cookie)?.value);
         store.set(cookie, session.token, { httpOnly: true, sameSite: "strict", path: "/", maxAge: 28800 });
